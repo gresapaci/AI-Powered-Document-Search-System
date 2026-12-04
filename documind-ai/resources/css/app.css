@@ -797,3 +797,22 @@ button:disabled {
         flex-wrap: wrap;
     }
 }
+
+
+
+.documents-page .workspace-stats {
+    grid-template-columns:
+        repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1000px) {
+    .documents-page .workspace-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 550px) {
+    .documents-page .workspace-stats {
+        grid-template-columns: 1fr;
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\GenerateDocumentEmbeddings;
 use App\Jobs\ProcessDocument;
 use App\Models\Document;
 use App\Models\Organization;
@@ -233,5 +234,48 @@ class DocumentTest extends TestCase
         );
 
         $this->assertSame(1, $document->page_count);
+
+        Queue::assertPushed(GenerateDocumentEmbeddings::class, 1);
+    }
+
+    public function test_document_cannot_be_deleted_while_embeddings_are_processing(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+
+        $organization = $this->workspace($user);
+
+        $path = "organizations/{$organization->id}/documents/policy.pdf";
+
+        Storage::disk('local')->put($path, 'pdf content');
+
+        // status is "ready", so only the embedding check can return 409.
+        $document = $organization->documents()->create([
+            'uploaded_by' => $user->id,
+            'title' => 'Policy',
+            'original_name' => 'policy.pdf',
+            'file_path' => $path,
+            'mime_type' => 'application/pdf',
+            'file_size' => 11,
+            'status' => 'ready',
+            'embedding_status' => 'processing',
+        ]);
+
+        $this->actingAs($user)
+            ->deleteJson(
+                "/organizations/{$organization->id}/documents/{$document->id}"
+            )
+            ->assertConflict()
+            ->assertJsonPath(
+                'message',
+                'Document embeddings are being generated.'
+            );
+
+        $this->assertDatabaseHas('documents', [
+            'id' => $document->id,
+        ]);
+
+        Storage::disk('local')->assertExists($path);
     }
 }

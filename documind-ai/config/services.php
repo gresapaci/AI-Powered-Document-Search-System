@@ -14,6 +14,25 @@ return [
     |
     */
 
+    'openai' => [
+    'key' => env('OPENAI_API_KEY'),
+
+    'embedding_model' => env(
+        'OPENAI_EMBEDDING_MODEL',
+        'text-embedding-3-small'
+    ),
+
+    'embedding_dimensions' => (int) env(
+        'OPENAI_EMBEDDING_DIMENSIONS',
+        1024
+    ),
+
+    'embedding_batch_size' => (int) env(
+        'OPENAI_EMBEDDING_BATCH_SIZE',
+        16
+    ),
+],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

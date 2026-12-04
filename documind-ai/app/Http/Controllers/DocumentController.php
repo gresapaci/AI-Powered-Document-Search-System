@@ -20,6 +20,11 @@ class DocumentController extends Controller
         return response()->json(
             $organization->documents()
                 ->select([
+                    'embedding_status',
+                    'embedding_tokens',
+                    'chunk_count',
+                    'embedding_model',
+                    'embedded_at',
                     'id',
                     'organization_id',
                     'uploaded_by',
@@ -191,6 +196,12 @@ class DocumentController extends Controller
             ),
             409,
             'Document is being processed.'
+        );
+
+        abort_if(
+            $document->embedding_status === 'processing',
+            409,
+            'Document embeddings are being generated.'
         );
 
         $path = $document->file_path;

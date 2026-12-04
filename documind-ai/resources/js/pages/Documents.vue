@@ -1,4 +1,19 @@
 <script setup>
+const aiReadyCount = computed(() =>
+    documents.value.filter(
+        doc => doc.embedding_status === 'ready'
+    ).length
+);
+
+const totalChunks = computed(() =>
+    documents.value.reduce(
+        (total, doc) =>
+            total + (doc.chunk_count || 0),
+        0
+    )
+);
+
+
 import {
     computed,
     onMounted,
@@ -51,9 +66,19 @@ const readyCount = computed(() =>
 );
 
 const processingCount = computed(() =>
-    documents.value.filter(
-        doc => ['pending', 'processing']
+    documents.value.filter(doc =>
+
+        ['pending', 'processing']
             .includes(doc.status)
+
+        ||
+
+        (
+            doc.status === 'ready' &&
+            ['pending', 'processing']
+                .includes(doc.embedding_status)
+        )
+
     ).length
 );
 
@@ -239,28 +264,35 @@ onUnmounted(() => {
 
         </div>
 
-        <div class="workspace-stats">
+       
+<div class="workspace-stats">
 
-            <div class="stat-card">
-                <span>Total documents</span>
-                <h2>{{ documents.length }}</h2>
-            </div>
+    <div class="stat-card">
+        <span>Total documents</span>
+        <h2>{{ documents.length }}</h2>
+    </div>
 
-            <div class="stat-card">
-                <span>Ready</span>
-                <h2 class="ready-text">
-                    {{ readyCount }}
-                </h2>
-            </div>
+    <div class="stat-card">
+        <span>AI Ready</span>
+        <h2 class="ready-text">
+            {{ aiReadyCount }}
+        </h2>
+    </div>
 
-            <div class="stat-card">
-                <span>Processing</span>
-                <h2 class="processing-text">
-                    {{ processingCount }}
-                </h2>
-            </div>
+    <div class="stat-card">
+        <span>Total chunks</span>
+        <h2>{{ totalChunks }}</h2>
+    </div>
 
-        </div>
+    <div class="stat-card">
+        <span>Processing</span>
+        <h2 class="processing-text">
+            {{ processingCount }}
+        </h2>
+    </div>
+
+</div>
+
 
         <p
             v-if="error && !showUpload"
@@ -300,6 +332,8 @@ onUnmounted(() => {
                             <th>Pages</th>
                             <th>Document date</th>
                             <th>Status</th>
+                            <th>Chunks</th>
+                            <th>AI Status</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -353,6 +387,21 @@ onUnmounted(() => {
                             </td>
 
                             <td>
+                                {{ doc.chunk_count || 0 }}
+                            </td>
+
+                            <td>
+                                <span
+                                    class="document-status"
+                                    :class="doc.embedding_status"
+                                >
+                                    {{ doc.embedding_status === 'ready'
+                                        ? 'AI Ready'
+                                        : doc.embedding_status }}
+                                </span>
+                            </td>
+
+                            <td>
                                 <div class="document-actions">
 
                                     <a
@@ -366,10 +415,10 @@ onUnmounted(() => {
 
                                     <button
                                         v-if="canDelete"
-                                        :disabled="[
-                                            'pending',
-                                            'processing'
-                                        ].includes(doc.status)"
+                                        :disabled="
+                                         ['pending', 'processing'].includes(doc.status)
+                                       || doc.embedding_status === 'processing'
+                                        "
                                         @click="deleteDocument(doc)"
                                     >
                                         Delete
@@ -381,7 +430,7 @@ onUnmounted(() => {
                         </tr>
 
                         <tr v-if="!filteredDocuments.length">
-                            <td colspan="6">
+                            <td colspan="8">
 
                                 <div class="empty-documents">
                                     <h3>No documents found</h3>

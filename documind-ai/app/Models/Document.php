@@ -8,6 +8,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Document extends Model
 {
     protected $fillable = [
+        'embedding_status',
+        'chunk_count',
+        'embedding_tokens',
+        'embedding_model',
+        'embedded_at',
+        'embedding_error',
         'organization_id',
         'uploaded_by',
         'title',
@@ -27,6 +33,7 @@ class Document extends Model
     ];
 
     protected $hidden = [
+        'embedding_error',
         'file_path',
         'extracted_text',
         'extracted_pages',
@@ -35,7 +42,11 @@ class Document extends Model
 
     protected function casts(): array
     {
+        
         return [
+            'chunk_count' => 'integer',
+            'embedding_tokens' => 'integer',
+            'embedded_at' => 'datetime',
             'document_date' => 'date:Y-m-d',
             'processed_at' => 'datetime',
             'extracted_pages' => 'array',
@@ -57,4 +68,8 @@ class Document extends Model
             'uploaded_by'
         );
     }
+    public function chunks()
+{
+    return $this->hasMany(DocumentChunk::class);
+}
 }

@@ -30,7 +30,18 @@ class ProcessDocument implements ShouldQueue
 
         $document = Document::find($this->documentId);
 
-        if (!$document || $document->status === 'ready') {
+        if (!$document) {
+            return;
+        }
+
+        if ($document->status === 'ready') {
+
+            if ($document->embedding_status !== 'ready') {
+                GenerateDocumentEmbeddings::dispatch(
+                    $document->id
+                );
+            }
+
             return;
         }
 
@@ -60,6 +71,11 @@ class ProcessDocument implements ShouldQueue
             'processed_at' => now(),
             'error_message' => null,
         ]);
+
+        // Embeddings need the extracted text, so queue them only now.
+        GenerateDocumentEmbeddings::dispatch(
+            $document->id
+        );
     }
 
     public function failed(Throwable $exception): void

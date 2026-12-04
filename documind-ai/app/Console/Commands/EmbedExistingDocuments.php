@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Jobs\GenerateDocumentEmbeddings;
+use App\Models\Document;
+use Illuminate\Console\Command;
+
+class EmbedExistingDocuments extends Command
+{
+    protected $signature =
+        'documents:embed {--organization=}';
+
+    protected $description =
+        'Generate embeddings for existing documents';
+
+    public function handle(): int
+    {
+        $query = Document::query()
+            ->where('status', 'ready')
+            ->whereIn('embedding_status', [
+                'pending',
+                'failed',
+            ]);
+
+        if ($this->option('organization')) {
+
+            $query->where(
+                'organization_id',
+                $this->option('organization')
+            );
+        }
+
+        $count = 0;
+
+        $query->chunkById(
+            100,
+            function ($documents) use (&$count) {
+
+                foreach ($documents as $document) {
+
+                    GenerateDocumentEmbeddings::dispatch(
+                        $document->id
+                    );
+
+                    $count++;
+                }
+            }
+        );
+
+        $this->info(
+            "{$count} documents queued for embedding."
+        );
+
+        return self::SUCCESS;
+    }
+}
