@@ -18,7 +18,7 @@ class GenerateDocumentEmbeddings implements ShouldQueue
 
     public int $tries = 3;
 
-    public int $timeout = 300;
+    public int $timeout = 600;
 
     public array $backoff = [15, 60, 120];
 
@@ -33,7 +33,7 @@ class GenerateDocumentEmbeddings implements ShouldQueue
                 'embedding-' . $this->documentId
             ))
                 ->dontRelease()
-                ->expireAfter(360),
+                ->expireAfter(660),
         ];
     }
 
@@ -72,7 +72,7 @@ class GenerateDocumentEmbeddings implements ShouldQueue
         $rows = [];
 
         $model = config(
-            'services.openai.embedding_model'
+            'services.ollama.embedding_model'
         );
 
         $batchSize = max(
@@ -80,8 +80,8 @@ class GenerateDocumentEmbeddings implements ShouldQueue
             min(
                 32,
                 config(
-                    'services.openai.embedding_batch_size',
-                    16
+                    'services.openai.embedding_batch_size' ,
+                    4
                 )
             )
         );

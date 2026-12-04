@@ -14,44 +14,26 @@ return [
     |
     */
 
-    'openai' => [
-    'key' => env('OPENAI_API_KEY'),
+'ollama' => [
+    'base_url' => env(
+        'OLLAMA_BASE_URL',
+        'http://127.0.0.1:11434'
+    ),
 
     'embedding_model' => env(
-        'OPENAI_EMBEDDING_MODEL',
-        'text-embedding-3-small'
+        'OLLAMA_EMBEDDING_MODEL',
+        'mxbai-embed-large'
     ),
 
     'embedding_dimensions' => (int) env(
-        'OPENAI_EMBEDDING_DIMENSIONS',
+        'OLLAMA_EMBEDDING_DIMENSIONS',
         1024
     ),
 
     'embedding_batch_size' => (int) env(
-        'OPENAI_EMBEDDING_BATCH_SIZE',
-        16
+        'OLLAMA_EMBEDDING_BATCH_SIZE',
+        4
     ),
 ],
-
-    'postmark' => [
-        'key' => env('POSTMARK_API_KEY'),
-    ],
-
-    'resend' => [
-        'key' => env('RESEND_API_KEY'),
-    ],
-
-    'ses' => [
-        'key' => env('AWS_ACCESS_KEY_ID'),
-        'secret' => env('AWS_SECRET_ACCESS_KEY'),
-        'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
-    ],
-
-    'slack' => [
-        'notifications' => [
-            'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
-            'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
-        ],
-    ],
 
 ];

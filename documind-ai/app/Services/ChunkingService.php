@@ -7,9 +7,9 @@ use InvalidArgumentException;
 class ChunkingService
 {
     public function chunk(
-        array $pages,
-        int $chunkSize = 400,
-        int $overlap = 60
+         array $pages,
+    int $chunkSize = 150,
+    int $overlap = 25
     ): array {
 
         if (

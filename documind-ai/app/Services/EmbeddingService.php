@@ -18,71 +18,50 @@ class EmbeddingService
             ];
         }
 
-        $apiKey = config('services.openai.key');
-
-        if (!$apiKey) {
-            throw new RuntimeException(
-                'OpenAI API key is missing.'
-            );
-        }
-
-        $dimensions = config(
-            'services.openai.embedding_dimensions'
+        $model = config(
+            'services.ollama.embedding_model'
         );
 
-        if ($dimensions !== 1024) {
-            throw new RuntimeException(
-                'Embedding dimensions must match database schema.'
-            );
-        }
+        $dimensions = config(
+            'services.ollama.embedding_dimensions'
+        );
 
-        $response = Http::withToken($apiKey)
-            ->acceptJson()
+        $response = Http::acceptJson()
             ->connectTimeout(10)
-            ->timeout(45)
+            ->timeout(120)
             ->post(
-                'https://api.openai.com/v1/embeddings',
+                rtrim(
+                    config('services.ollama.base_url'),
+                    '/'
+                ) . '/api/embed',
                 [
-                    'model' => config(
-                        'services.openai.embedding_model'
-                    ),
-
+                    'model' => $model,
                     'input' => $texts,
-
-                    'dimensions' => $dimensions,
-
-                    'encoding_format' => 'float',
+                    'truncate' => false,
                 ]
             )
             ->throw();
 
-        $data = $response->json('data');
+        $embeddings = $response->json('embeddings');
 
         if (
-            !is_array($data) ||
-            count($data) !== count($texts)
+            !is_array($embeddings) ||
+            count($embeddings) !== count($texts)
         ) {
             throw new RuntimeException(
                 'Invalid embedding response.'
             );
         }
 
-        $embeddings = [];
-
-        foreach ($data as $item) {
-
-            $index = $item['index'] ?? null;
-            $vector = $item['embedding'] ?? [];
+        foreach ($embeddings as $vector) {
 
             if (
-                !is_int($index) ||
-                $index < 0 ||
-                $index >= count($texts) ||
-                isset($embeddings[$index]) ||
-                count($vector) !== $dimensions
+                !is_array($vector) ||
+                count($vector) !== $dimensions ||
+                $dimensions !== 1024
             ) {
                 throw new RuntimeException(
-                    'Invalid embedding vector.'
+                    'Invalid embedding dimensions.'
                 );
             }
 
@@ -96,17 +75,12 @@ class EmbeddingService
                     );
                 }
             }
-
-            $embeddings[$index] = $vector;
         }
 
-        ksort($embeddings);
-
         return [
-            'embeddings' => array_values($embeddings),
-
+            'embeddings' => $embeddings,
             'tokens' => (int) $response->json(
-                'usage.total_tokens',
+                'prompt_eval_count',
                 0
             ),
         ];
@@ -119,34 +93,11 @@ class EmbeddingService
         return $result['embeddings'][0];
     }
 
-    public function cosineSimilarity(array $a, array $b): float
+    public function generateQuery(string $query): array
     {
-        if (empty($a) || count($a) !== count($b)) {
-            throw new RuntimeException(
-                'Vectors must be non-empty and the same size.'
-            );
-        }
-
-        $dot = 0;
-        $normA = 0;
-        $normB = 0;
-
-        foreach ($a as $i => $value) {
-
-            $dot += $value * $b[$i];
-
-            $normA += $value ** 2;
-
-            $normB += $b[$i] ** 2;
-        }
-
-        // A zero vector has no direction; avoid dividing by zero.
-        if ($normA == 0 || $normB == 0) {
-            return 0.0;
-        }
-
-        return $dot / (
-            sqrt($normA) * sqrt($normB)
+        return $this->generateSingle(
+            'Represent this sentence for searching relevant passages: '
+            . $query
         );
     }
 }
