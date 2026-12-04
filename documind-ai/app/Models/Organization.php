@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Organization extends Model
 {
+    public function documents()
+{
+    return $this->hasMany(Document::class);
+}
     protected $fillable = [
         'name'
     ];

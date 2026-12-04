@@ -1,8 +1,10 @@
 <script setup>
+import Documents from './Documents.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import api from '../services/api';
 import { organizationService } from '../services/organizationService';
 
+const activePage = ref('overview');
 const user = ref(null);
 const organizations = ref([]);
 const selectedId = ref(null);
@@ -129,8 +131,22 @@ const logout = async () => {
             <span class="sidebar-label">WORKSPACE</span>
 
             <nav class="workspace-navigation">
-                <button class="active">Overview</button>
-                <button disabled>Documents</button>
+                
+<button
+    :class="{ active: activePage === 'overview' }"
+    @click="activePage = 'overview'"
+>
+    Overview
+</button>
+
+<button
+    :class="{ active: activePage === 'documents' }"
+    :disabled="!currentOrganization"
+    @click="activePage = 'documents'"
+>
+    Documents
+</button>
+
                 <button disabled>AI Search</button>
                 <button disabled>Search History</button>
                 <button disabled>Analytics</button>
@@ -149,14 +165,18 @@ const logout = async () => {
         <main class="workspace-main">
 
             <header class="workspace-header">
-                <span>Workspace Overview</span>
+                <span>
+    {{ activePage === 'overview'
+        ? 'Workspace Overview'
+        : 'Documents' }}
+</span>
 
                 <div class="user-avatar">
                     {{ user?.name?.charAt(0) || '?' }}
                 </div>
             </header>
 
-            <section class="workspace-content">
+            <section v-if="activePage === 'overview'" class="workspace-content">
 
                 <h1>Welcome, {{ user?.name }}</h1>
 
@@ -252,6 +272,15 @@ const logout = async () => {
                 </div>
 
             </section>
+
+
+<Documents
+    v-else-if="currentOrganization"
+    :key="currentOrganization.id"
+    :organization-id="currentOrganization.id"
+    :role="currentOrganization.pivot.role"
+/>
+
 
         </main>
 

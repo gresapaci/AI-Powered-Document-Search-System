@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\OrganizationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -59,4 +60,28 @@ Route::middleware('auth')->group(function () {
             OrganizationController::class, 'updateRole'
         ]);
     });
+
+    Route::prefix('organizations/{organization}/documents')
+        ->group(function () {
+
+            Route::get('/', [
+                DocumentController::class, 'index'
+            ]);
+
+            Route::post('/', [
+                DocumentController::class, 'store'
+            ]);
+
+            Route::get('/{document}', [
+                DocumentController::class, 'show'
+            ]);
+
+            Route::get('/{document}/download', [
+                DocumentController::class, 'download'
+            ]);
+
+            Route::delete('/{document}', [
+                DocumentController::class, 'destroy'
+            ]);
+        });
 });
