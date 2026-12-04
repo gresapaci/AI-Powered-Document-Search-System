@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\OrganizationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -15,11 +16,47 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+
     Route::view('/dashboard', 'app')->name('dashboard');
 
     Route::get('/auth/user', function (Request $request) {
         return response()->json(
             $request->user()->only(['id', 'name', 'email'])
         );
+    });
+
+    Route::prefix('organizations')->group(function () {
+
+        Route::get('/', [
+            OrganizationController::class, 'index'
+        ]);
+
+        Route::post('/', [
+            OrganizationController::class, 'store'
+        ]);
+
+        Route::get('/{organization}', [
+            OrganizationController::class, 'show'
+        ]);
+
+        Route::patch('/{organization}', [
+            OrganizationController::class, 'update'
+        ]);
+
+        Route::delete('/{organization}', [
+            OrganizationController::class, 'destroy'
+        ]);
+
+        Route::get('/{organization}/members', [
+            OrganizationController::class, 'members'
+        ]);
+
+        Route::post('/{organization}/members', [
+            OrganizationController::class, 'addMember'
+        ]);
+
+        Route::patch('/{organization}/members/{user}', [
+            OrganizationController::class, 'updateRole'
+        ]);
     });
 });
