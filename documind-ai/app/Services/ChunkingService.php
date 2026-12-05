@@ -8,8 +8,8 @@ class ChunkingService
 {
     public function chunk(
          array $pages,
-    int $chunkSize = 150,
-    int $overlap = 25
+    int $chunkSize = 80,
+    int $overlap = 15
     ): array {
 
         if (

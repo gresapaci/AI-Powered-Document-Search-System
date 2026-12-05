@@ -1,4 +1,5 @@
 <script setup>
+import AiSearch from './AiSearch.vue';
 import Documents from './Documents.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import api from '../services/api';
@@ -147,7 +148,13 @@ const logout = async () => {
     Documents
 </button>
 
-                <button disabled>AI Search</button>
+                <button
+    :class="{ active: activePage === 'ai-search' }"
+    :disabled="!currentOrganization"
+    @click="activePage = 'ai-search'"
+>
+    AI Search
+</button>
                 <button disabled>Search History</button>
                 <button disabled>Analytics</button>
                 <button disabled>Members</button>
@@ -165,12 +172,15 @@ const logout = async () => {
         <main class="workspace-main">
 
             <header class="workspace-header">
-                <span>
-    {{ activePage === 'overview'
-        ? 'Workspace Overview'
-        : 'Documents' }}
+               <span>
+    {{
+        activePage === 'overview'
+            ? 'Workspace Overview'
+            : activePage === 'documents'
+                ? 'Documents'
+                : 'AI Search'
+    }}
 </span>
-
                 <div class="user-avatar">
                     {{ user?.name?.charAt(0) || '?' }}
                 </div>
@@ -274,12 +284,26 @@ const logout = async () => {
             </section>
 
 
+
 <Documents
-    v-else-if="currentOrganization"
-    :key="currentOrganization.id"
+    v-else-if="
+        activePage === 'documents'
+        && currentOrganization
+    "
+    :key="'documents-' + currentOrganization.id"
     :organization-id="currentOrganization.id"
     :role="currentOrganization.pivot.role"
 />
+
+<AiSearch
+    v-else-if="
+        activePage === 'ai-search'
+        && currentOrganization
+    "
+    :key="'ai-search-' + currentOrganization.id"
+    :organization-id="currentOrganization.id"
+/>
+
 
 
         </main>

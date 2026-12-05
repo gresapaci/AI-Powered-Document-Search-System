@@ -15,6 +15,17 @@ return [
     */
 
 'ollama' => [
+    'chat_model' => env(
+    'OLLAMA_CHAT_MODEL',
+    'qwen2.5:3b'
+),
+
+'chat_timeout' => (int) env(
+    'OLLAMA_CHAT_TIMEOUT',
+    180
+),
+
+'top_k' => (int) env('RAG_TOP_K', 5),
     'base_url' => env(
         'OLLAMA_BASE_URL',
         'http://127.0.0.1:11434'

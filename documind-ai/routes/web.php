@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\OrganizationController;
 use Illuminate\Http\Request;
@@ -17,6 +18,22 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+
+Route::prefix('organizations/{organization}')
+    ->group(function () {
+
+        Route::post('/search', [
+            SearchController::class, 'search'
+        ])->middleware('throttle:20,1');
+
+        Route::post('/ask', [
+            SearchController::class, 'ask'
+        ])->middleware('throttle:5,1');
+
+        Route::get('/search-history', [
+            SearchController::class, 'history'
+        ]);
+    });
 
     Route::view('/dashboard', 'app')->name('dashboard');
 
