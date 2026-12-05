@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\EmbeddingService;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Tests\TestCase;
@@ -14,23 +15,24 @@ class EmbeddingServiceTest extends TestCase
         parent::setUp();
 
         config([
-            'services.openai.key' => 'test-key',
-            'services.openai.embedding_dimensions' => 1024,
+            'services.ollama.base_url' => 'http://ollama.test',
+            'services.ollama.embedding_model' => 'test-model',
+            'services.ollama.embedding_dimensions' => 1024,
         ]);
 
-        // No test may reach the real (paid) API.
+        // No test may reach a real Ollama server.
         Http::preventStrayRequests();
     }
 
     public function test_embeddings_are_returned_in_input_order(): void
     {
         Http::fake([
-            'api.openai.com/*' => Http::response([
-                'data' => [
-                    ['index' => 1, 'embedding' => array_fill(0, 1024, 0.2)],
-                    ['index' => 0, 'embedding' => array_fill(0, 1024, 0.1)],
+            'ollama.test/api/embed' => Http::response([
+                'embeddings' => [
+                    array_fill(0, 1024, 0.1),
+                    array_fill(0, 1024, 0.2),
                 ],
-                'usage' => ['total_tokens' => 7],
+                'prompt_eval_count' => 7,
             ]),
         ]);
 
@@ -39,6 +41,11 @@ class EmbeddingServiceTest extends TestCase
         $this->assertSame(0.1, $result['embeddings'][0][0]);
         $this->assertSame(0.2, $result['embeddings'][1][0]);
         $this->assertSame(7, $result['tokens']);
+
+        Http::assertSent(fn (Request $request) =>
+            $request['model'] === 'test-model'
+            && $request['input'] === ['first', 'second']
+        );
     }
 
     public function test_empty_input_does_not_call_the_api(): void
@@ -51,12 +58,16 @@ class EmbeddingServiceTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_missing_api_key_throws(): void
+    public function test_wrong_vector_dimensions_throw(): void
     {
-        config(['services.openai.key' => null]);
+        Http::fake([
+            'ollama.test/api/embed' => Http::response([
+                'embeddings' => [array_fill(0, 768, 0.1)],
+            ]),
+        ]);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('OpenAI API key is missing.');
+        $this->expectExceptionMessage('Invalid embedding dimensions.');
 
         app(EmbeddingService::class)->generate(['text']);
     }
