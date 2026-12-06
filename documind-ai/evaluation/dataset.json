@@ -1,0 +1,217 @@
+[
+    {
+        "id": "eval-001",
+        "question": "What is the main purpose of the research?",
+        "category": "semantic",
+        "expected_answer": "To design, implement and evaluate a transparent early-warning learning analytics dashboard that helps LM Academy administrators identify low-engagement students earlier and more efficiently.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 2
+            },
+            {
+                "document_id": 1,
+                "page_number": 3
+            }
+        ],
+        "filters": {}
+    },
+    {
+        "id": "eval-002",
+        "question": "What research methodology will be used in this study?",
+        "category": "semantic",
+        "expected_answer": "Design Science Research methodology, involving the development and evaluation of a technological artifact in a real environment.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 3
+            }
+        ],
+        "filters": {}
+    },
+    {
+        "id": "eval-003",
+        "question": "What are the main ethical concerns of the research?",
+        "category": "keyword",
+        "expected_answer": "Privacy, informed consent, data security, transparency and the possible misinterpretation of student behavior.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 11
+            }
+        ],
+        "filters": {}
+    },
+    {
+        "id": "eval-004",
+        "question": "How many students will be included in the historical research dataset?",
+        "category": "exact_fact",
+        "expected_answer": "Approximately 30 to 40 active LM Academy students, subject to institutional approval and participant permission.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 5
+            }
+        ],
+        "filters": {}
+    },
+    {
+        "id": "eval-005",
+        "question": "How many administrators or instructors will participate in the dashboard evaluation?",
+        "category": "exact_fact",
+        "expected_answer": "Approximately two to five administrators or instructors, depending on availability.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 6
+            }
+        ],
+        "filters": {}
+    },
+    {
+        "id": "eval-006",
+        "question": "What technologies are planned for the dashboard implementation?",
+        "category": "keyword",
+        "expected_answer": "PHP/Laravel for data processing and security, React.js for the user interface, Chart.js for visual reports and the existing LM Academy relational database.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 5
+            }
+        ],
+        "filters": {}
+    },
+    {
+        "id": "eval-007",
+        "question": "How will the system identify students who may need additional attention?",
+        "category": "semantic",
+        "expected_answer": "The system will use transparent rule-based early-warning indicators, including inactivity, low course completion, incomplete lessons, lack of assessment participation and reduced activity.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 3
+            },
+            {
+                "document_id": 1,
+                "page_number": 4
+            }
+        ],
+        "filters": {}
+    },
+    {
+        "id": "eval-008",
+        "question": "What is the System Usability Scale and how will it be used?",
+        "category": "keyword",
+        "expected_answer": "The System Usability Scale developed by Brooke in 1996 consists of ten statements and produces a usability score from 0 to 100. It will be used after the task-based evaluation.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 7
+            }
+        ],
+        "filters": {}
+    },
+    {
+        "id": "eval-009",
+        "question": "What is the expected deadline for submitting the first thesis draft?",
+        "category": "exact_fact",
+        "expected_answer": "31 October 2026.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 11
+            }
+        ],
+        "filters": {}
+    },
+    {
+        "id": "eval-010",
+        "question": "How will the dashboard protect student privacy and personal information?",
+        "category": "multiple_source",
+        "expected_answer": "Direct personal identifiers will be removed or replaced with research codes. Data will be securely stored, access will be restricted to authorized users through authentication and role-based permissions, and results will mainly be aggregated.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 6
+            },
+            {
+                "document_id": 1,
+                "page_number": 12
+            }
+        ],
+        "filters": {}
+    },
+    {
+        "id": "eval-011",
+        "question": "What measurements will be collected during the task-based evaluation?",
+        "category": "multiple_source",
+        "expected_answer": "Task completion time, number of correctly identified students, number of errors, number of successfully completed tasks and number of interface steps or clicks.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 6
+            },
+            {
+                "document_id": 1,
+                "page_number": 7
+            }
+        ],
+        "filters": {}
+    },
+    {
+        "id": "eval-012",
+        "question": "Will the dashboard automatically make academic decisions about students?",
+        "category": "semantic",
+        "expected_answer": "No. The dashboard will explain why students are flagged, but final academic decisions will remain with administrators or instructors.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 12
+            }
+        ],
+        "filters": {}
+    },
+    {
+        "id": "eval-013",
+        "question": "How will the early-warning thresholds be defined?",
+        "category": "filtered",
+        "expected_answer": "Through reviewing academic literature, examining historical LM Academy data, consulting administrators or instructors and testing indicators during the pilot evaluation.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 4
+            }
+        ],
+        "filters": {
+            "document_id": 1
+        }
+    },
+    {
+        "id": "eval-014",
+        "question": "What statistical methods will be used to analyze the quantitative research results?",
+        "category": "filtered",
+        "expected_answer": "Descriptive statistics including mean and median task-completion times, accuracy rates, task-completion percentages, error counts, interface steps and SUS scores. Paired observations will be used, with inferential testing only if the sample and observations are sufficient.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 7
+            }
+        ],
+        "filters": {
+            "document_id": 1
+        }
+    },
+    {
+        "id": "eval-015",
+        "question": "What are the expected contributions of the thesis?",
+        "category": "semantic",
+        "expected_answer": "A functional learning analytics dashboard, transparent early-warning indicators, evidence about monitoring speed and accuracy, usability evaluation, design recommendations and a practical example of transparent analytics without a complex black-box prediction model.",
+        "relevant_sources": [
+            {
+                "document_id": 1,
+                "page_number": 8
+            }
+        ],
+        "filters": {}
+    }
+]
