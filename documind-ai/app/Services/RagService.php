@@ -16,18 +16,20 @@ class RagService
         User $user,
         Organization $organization,
         string $question,
-        int $topK = 5
+        int $topK = 5,
+        array $filters = []
     ): array {
 
         $startTime = microtime(true);
 
         $retrievalStart = microtime(true);
 
-      $chunks = $this->hybridSearch->search(
+    $chunks = $this->hybridSearch->search(
     $user,
     $organization,
     $question,
-    $topK
+    $topK,
+    $filters
 );
 
         $retrievalTime = round(

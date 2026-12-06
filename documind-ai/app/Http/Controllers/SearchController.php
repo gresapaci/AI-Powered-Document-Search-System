@@ -4,33 +4,49 @@ namespace App\Http\Controllers;
 
 use App\Models\Organization;
 use App\Models\SearchLog;
-use App\Services\RagService;
 use App\Services\VectorSearchService;
+use App\Services\RagService;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Throwable;
 
 class SearchController extends Controller
 {
+    /**
+     * Semantic vector search.
+     */
     public function search(
         Request $request,
         Organization $organization,
         VectorSearchService $service
-    ) {
+    ): JsonResponse {
+
         Gate::authorize('search', $organization);
 
+        set_time_limit(360);
+
         $validated = $request->validate([
+
             'query' => [
                 'required',
                 'string',
                 'max:500',
             ],
+
             'top_k' => [
-                'nullable',
+                'sometimes',
                 'integer',
                 'min:1',
                 'max:10',
             ],
+
+            ...$this->filterRules(
+                $request,
+                $organization
+            ),
         ]);
 
         try {
@@ -39,80 +55,18 @@ class SearchController extends Controller
                 $request->user(),
                 $organization,
                 $validated['query'],
-                $validated['top_k']
-                    ?? config('services.ollama.top_k', 5)
+                $validated['top_k'] ?? 5,
+                $validated['filters'] ?? []
             );
+
+            Gate::authorize('search', $organization);
 
             return response()->json([
                 'results' => $results,
             ]);
 
-        } catch (Throwable $exception) {
+        } catch (AuthorizationException $exception) {
 
-            report($exception);
-
-            return response()->json([
-                'message' =>
-                    'Semantic search failed. Please check the local AI service.',
-            ], 503);
-        }
-    }
-
-    public function ask(
-        Request $request,
-        Organization $organization,
-        RagService $service
-    ) {
-        Gate::authorize('search', $organization);
-          set_time_limit(360);
-
-        $validated = $request->validate([
-            'query' => [
-                'required',
-                'string',
-                'max:500',
-            ],
-
-            'top_k' => [
-                'nullable',
-                'integer',
-                'min:1',
-                'max:5',
-            ],
-        ]);
-
-        try {
-
-            $result = $service->ask(
-                $request->user(),
-                $organization,
-                $validated['query'],
-                $validated['top_k']
-                    ?? config('services.ollama.top_k', 5)
-            );
-
-            Gate::authorize('search', $organization);
-
-            SearchLog::create([
-                'organization_id' => $organization->id,
-
-                'user_id' => $request->user()->id,
-
-                'query' => $validated['query'],
-
-                'model' => $result['model'],
-
-                'sources_count' =>
-                    count($result['sources']),
-
-                ...$result['metrics'],
-            ]);
-
-            return response()->json($result);
-
-        } catch (
-            \Illuminate\Auth\Access\AuthorizationException $exception
-        ) {
             throw $exception;
 
         } catch (Throwable $exception) {
@@ -121,29 +75,202 @@ class SearchController extends Controller
 
             return response()->json([
                 'message' =>
-                    'AI generation failed. Please check that Ollama is running.',
+                    'Unable to perform semantic search. Please try again.',
             ], 503);
         }
     }
 
+    /**
+     * Hybrid retrieval and RAG answer generation.
+     */
+    public function ask(
+        Request $request,
+        Organization $organization,
+        RagService $service
+    ): JsonResponse {
+
+        Gate::authorize('search', $organization);
+
+        set_time_limit(360);
+
+        $validated = $request->validate([
+
+            'query' => [
+                'required',
+                'string',
+                'max:500',
+            ],
+
+            'top_k' => [
+                'sometimes',
+                'integer',
+                'min:1',
+                'max:5',
+            ],
+
+            ...$this->filterRules(
+                $request,
+                $organization
+            ),
+        ]);
+
+        try {
+
+            // Generate the RAG answer using hybrid search,
+            // candidate reranking and metadata filters.
+
+            $result = $service->ask(
+                $request->user(),
+                $organization,
+                $validated['query'],
+                $validated['top_k'] ?? 5,
+                $validated['filters'] ?? []
+            );
+
+            // Recheck authorization before returning results.
+
+            Gate::authorize('search', $organization);
+
+            // Save search history and performance metrics.
+
+            SearchLog::create([
+
+                'organization_id' =>
+                    $organization->id,
+
+                'user_id' =>
+                    $request->user()->id,
+
+                'query' =>
+                    $validated['query'],
+
+                'model' =>
+                    $result['model'] ?? null,
+
+                'sources_count' =>
+                    count($result['sources'] ?? []),
+
+                'retrieval_ms' =>
+                    $result['metrics']['retrieval_ms'] ?? 0,
+
+                'generation_ms' =>
+                    $result['metrics']['generation_ms'] ?? 0,
+
+                'total_ms' =>
+                    $result['metrics']['total_ms'] ?? 0,
+
+                'input_tokens' =>
+                    $result['metrics']['input_tokens'] ?? 0,
+
+                'output_tokens' =>
+                    $result['metrics']['output_tokens'] ?? 0,
+            ]);
+
+            return response()->json($result);
+
+        } catch (AuthorizationException $exception) {
+
+            throw $exception;
+
+        } catch (Throwable $exception) {
+
+            report($exception);
+
+            return response()->json([
+                'message' =>
+                    'Unable to generate an answer. Please try again.',
+            ], 503);
+        }
+    }
+
+    /**
+     * Retrieve the authenticated user's search history
+     * within the selected organization.
+     */
     public function history(
         Request $request,
         Organization $organization
-    ) {
+    ): JsonResponse {
+
         Gate::authorize('search', $organization);
 
-        return response()->json(
-            SearchLog::query()
-                ->where(
-                    'organization_id',
-                    $organization->id
-                )
-                ->where(
-                    'user_id',
-                    $request->user()->id
-                )
-                ->latest()
-                ->paginate(20)
-        );
+        $history = SearchLog::query()
+
+            ->where(
+                'organization_id',
+                $organization->id
+            )
+
+            ->where(
+                'user_id',
+                $request->user()->id
+            )
+
+            ->latest()
+
+            ->paginate(20);
+
+        return response()->json($history);
+    }
+
+    /**
+     * Shared metadata filter validation rules.
+     */
+    private function filterRules(
+        Request $request,
+        Organization $organization
+    ): array {
+
+        return [
+
+            // Only allow supported metadata filters.
+
+            'filters' => [
+                'sometimes',
+                'array:date_from,date_to,author,document_id',
+            ],
+
+            // Start date.
+
+            'filters.date_from' => [
+                'nullable',
+                'date_format:Y-m-d',
+            ],
+
+            // End date must not precede the start date.
+
+            'filters.date_to' => [
+                'nullable',
+                'date_format:Y-m-d',
+
+                Rule::when(
+                    $request->filled('filters.date_from'),
+                    ['after_or_equal:filters.date_from']
+                ),
+            ],
+
+            // Document author.
+
+            'filters.author' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+
+            // Only allow documents belonging
+            // to the selected organization.
+
+            'filters.document_id' => [
+                'nullable',
+                'integer',
+                'min:1',
+
+                Rule::exists('documents', 'id')
+                    ->where(
+                        'organization_id',
+                        $organization->id
+                    ),
+            ],
+        ];
     }
 }

@@ -2,12 +2,19 @@ import api from './api';
 
 export const searchService = {
 
-    search(organizationId, query, topK = 5) {
+    search(
+        organizationId,
+        query,
+        topK = 5,
+        filters = {}
+    ) {
+
         return api.post(
             `/organizations/${organizationId}/search`,
             {
                 query,
                 top_k: topK,
+                filters,
             },
             {
                 timeout: 150000,
@@ -15,12 +22,19 @@ export const searchService = {
         );
     },
 
-    ask(organizationId, query, topK = 5) {
+    ask(
+        organizationId,
+        query,
+        topK = 3,
+        filters = {}
+    ) {
+
         return api.post(
             `/organizations/${organizationId}/ask`,
             {
                 query,
                 top_k: topK,
+                filters,
             },
             {
                 timeout: 320000,
@@ -28,12 +42,10 @@ export const searchService = {
         );
     },
 
-    getHistory(organizationId, page = 1) {
+    getHistory(organizationId) {
+
         return api.get(
-            `/organizations/${organizationId}/search-history`,
-            {
-                params: { page }
-            }
+            `/organizations/${organizationId}/search-history`
         );
     },
 };

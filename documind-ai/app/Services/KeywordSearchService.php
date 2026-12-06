@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\DocumentSearchFilters;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -13,7 +14,8 @@ class KeywordSearchService
         User $user,
         Organization $organization,
         string $query,
-        int $limit = 10
+        int $limit = 10,
+        array $filters = []
     ): array {
 
         Gate::forUser($user)
@@ -27,15 +29,19 @@ class KeywordSearchService
 
         $limit = max(1, min(50, $limit));
 
-        $results = DB::table('document_chunks as c')
+        $builder = DB::table('document_chunks as c')
 
             ->join('documents as d', function ($join) {
-                $join->on('d.id', '=', 'c.document_id')
-                    ->on(
-                        'd.organization_id',
-                        '=',
-                        'c.organization_id'
-                    );
+
+                $join->on(
+                    'd.id',
+                    '=',
+                    'c.document_id'
+                )->on(
+                    'd.organization_id',
+                    '=',
+                    'c.organization_id'
+                );
             })
 
             ->where(
@@ -44,6 +50,7 @@ class KeywordSearchService
             )
 
             ->whereExists(function ($builder) use ($user) {
+
                 $builder->selectRaw('1')
                     ->from('organization_user as ou')
                     ->whereColumn(
@@ -92,8 +99,14 @@ class KeywordSearchService
             )
 
             ->orderByDesc('keyword_score')
-            ->orderBy('c.id')
+            ->orderBy('c.id');
 
+        DocumentSearchFilters::apply(
+            $builder,
+            $filters
+        );
+
+        $results = $builder
             ->limit($limit)
             ->get();
 

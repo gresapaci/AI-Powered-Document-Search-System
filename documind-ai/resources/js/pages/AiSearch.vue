@@ -1,6 +1,6 @@
 
 <script setup>
-import { ref } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 
 import { searchService }
     from '../services/searchService';
@@ -22,6 +22,111 @@ const loading = ref(false);
 const error = ref('');
 const result = ref(null);
 
+const showFilters = ref(false);
+
+const documents = ref([]);
+
+const filterError = ref('');
+
+const submittedFilters = ref({});
+
+const filters = ref({
+    date_from: '',
+    date_to: '',
+    author: '',
+    document_id: '',
+});
+
+const authors = computed(() => {
+
+    return [
+        ...new Set(
+            documents.value
+                .map(document => document.author)
+                .filter(Boolean)
+        ),
+    ].sort();
+});
+
+const activeFilterCount = computed(() => {
+
+    return Object.values(filters.value)
+        .filter(value => value !== '' && value != null)
+        .length;
+});
+
+const loadDocuments = async () => {
+
+    filterError.value = '';
+
+    try {
+
+        const response = await documentService.getAll(
+            props.organizationId
+        );
+
+        const payload = response.data;
+
+        const items = Array.isArray(payload)
+            ? payload
+            : payload.documents ?? payload.data ?? [];
+
+        documents.value = Array.isArray(items)
+            ? items.filter(document =>
+                document.status === 'ready'
+                && document.embedding_status === 'ready'
+            )
+            : [];
+
+    } catch (err) {
+
+        console.error(
+            'Unable to load filter options:',
+            err
+        );
+
+        filterError.value =
+            'Unable to load document filter options.';
+    }
+};
+
+const clearFilters = () => {
+
+    filters.value = {
+        date_from: '',
+        date_to: '',
+        author: '',
+        document_id: '',
+    };
+};
+
+const buildFilters = () => {
+
+    const selected = {};
+
+    if (filters.value.date_from) {
+        selected.date_from = filters.value.date_from;
+    }
+
+    if (filters.value.date_to) {
+        selected.date_to = filters.value.date_to;
+    }
+
+    if (filters.value.author) {
+        selected.author = filters.value.author;
+    }
+
+    if (filters.value.document_id) {
+        selected.document_id =
+            Number(filters.value.document_id);
+    }
+
+    return selected;
+};
+
+onMounted(loadDocuments);
+
+
 const suggestions = [
     'Summarize the main information in my documents.',
     'What are the key policies?',
@@ -29,27 +134,48 @@ const suggestions = [
     'What responsibilities are described?',
 ];
 
+
 const askAI = async () => {
 
     if (!query.value.trim() || loading.value) {
         return;
     }
 
-    loading.value = true;
     error.value = '';
+
+    if (
+        filters.value.date_from
+        && filters.value.date_to
+        && filters.value.date_from
+            > filters.value.date_to
+    ) {
+
+        error.value =
+            'Date from must be before or equal to date to.';
+
+        return;
+    }
+
+    loading.value = true;
+
     result.value = null;
+
     submittedQuery.value = query.value.trim();
+
+    submittedFilters.value = buildFilters();
 
     try {
 
         const response = await searchService.ask(
             props.organizationId,
             submittedQuery.value,
-            topK.value
+            topK.value,
+            submittedFilters.value
         );
 
         result.value = {
             ...response.data,
+
             sources: Array.isArray(response.data.sources)
                 ? response.data.sources
                 : [],
@@ -65,9 +191,9 @@ const askAI = async () => {
     } finally {
 
         loading.value = false;
-
     }
 };
+
 
 const useSuggestion = (suggestion) => {
     query.value = suggestion;
@@ -83,6 +209,12 @@ const formatHybridScore = (value) => {
     if (value == null) return '—';
 
     return Number(value).toFixed(5);
+};
+
+const formatRerankScore = (value) => {
+    if (value == null) return '—';
+
+    return `${(Number(value) * 100).toFixed(1)}%`;
 };
 
 const copyAnswer = async () => {
@@ -165,6 +297,32 @@ const copyAnswer = async () => {
                     {{ query.length }}/500
                 </small>
 
+
+<button
+    type="button"
+    class="filter-toggle-button"
+    :class="{
+        'filter-toggle-active':
+            showFilters || activeFilterCount > 0
+    }"
+    :disabled="loading"
+    :aria-expanded="showFilters"
+    aria-controls="advanced-search-filters"
+    @click="showFilters = !showFilters"
+>
+
+    Filters
+
+    <span
+        v-if="activeFilterCount"
+        class="filter-count"
+    >
+        {{ activeFilterCount }}
+    </span>
+
+</button>
+
+
                 <button
                     type="submit"
                     class="primary-button"
@@ -174,6 +332,160 @@ const copyAnswer = async () => {
                         ? 'Thinking...'
                         : 'Ask AI' }}
                 </button>
+
+            </div>
+
+            <!-- Advanced filters -->
+
+            <div
+                v-if="showFilters"
+                id="advanced-search-filters"
+                class="advanced-search-filters"
+            >
+
+                <div class="filter-panel-header">
+
+                    <div>
+
+                        <h3>Advanced filters</h3>
+
+                        <p class="muted">
+                            Narrow your search using document metadata.
+                        </p>
+
+                    </div>
+
+                    <button
+                        type="button"
+                        class="clear-filters-button"
+                        :disabled="loading"
+                        @click="clearFilters"
+                    >
+                        Clear filters
+                    </button>
+
+                </div>
+
+                <div class="search-filter-grid">
+
+                    <!-- Date from -->
+
+                    <div class="search-filter-field">
+
+                        <label for="search-date-from">
+                            Date from
+                        </label>
+
+                        <input
+                            id="search-date-from"
+                            name="date_from"
+                            type="date"
+                            v-model="filters.date_from"
+                            :max="filters.date_to || undefined"
+                            :disabled="loading"
+                        />
+
+                    </div>
+
+                    <!-- Date to -->
+
+                    <div class="search-filter-field">
+
+                        <label for="search-date-to">
+                            Date to
+                        </label>
+
+                        <input
+                            id="search-date-to"
+                            name="date_to"
+                            type="date"
+                            v-model="filters.date_to"
+                            :min="filters.date_from || undefined"
+                            :disabled="loading"
+                        />
+
+                    </div>
+
+                    <!-- Author -->
+
+                    <div class="search-filter-field">
+
+                        <label for="search-author">
+                            Author
+                        </label>
+
+                        <select
+                            id="search-author"
+                            name="author"
+                            v-model="filters.author"
+                            :disabled="loading"
+                        >
+
+                            <option value="">
+                                All authors
+                            </option>
+
+                            <option
+                                v-for="author in authors"
+                                :key="author"
+                                :value="author"
+                            >
+                                {{ author }}
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    <!-- Document -->
+
+                    <div class="search-filter-field">
+
+                        <label for="search-document">
+                            Document
+                        </label>
+
+                        <select
+                            id="search-document"
+                            name="document_id"
+                            v-model="filters.document_id"
+                            :disabled="loading"
+                        >
+
+                            <option value="">
+                                All documents
+                            </option>
+
+                            <option
+                                v-for="document in documents"
+                                :key="document.id"
+                                :value="document.id"
+                            >
+                                {{ document.title }}
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+                <p
+                    v-if="filterError"
+                    class="workspace-error"
+                >
+                    {{ filterError }}
+                </p>
+
+                <div
+                    v-if="activeFilterCount"
+                    class="active-filter-summary"
+                >
+
+                    {{ activeFilterCount }}
+                    active filters will be applied to your search.
+
+                </div>
 
             </div>
 
@@ -364,17 +676,57 @@ const copyAnswer = async () => {
 
                         <!-- Hybrid Score -->
 
-                        <div class="source-score">
+                        
+<div class="source-score">
 
-                            <span>Hybrid score</span>
+    <span>Hybrid score</span>
 
-                            <strong>
-                                {{ formatHybridScore(
-                                    source.hybrid_score
-                                ) }}
-                            </strong>
+    <strong>
+        {{ formatHybridScore(source.hybrid_score) }}
+    </strong>
 
-                        </div>
+</div>
+
+<div class="source-score">
+
+    <span>Rerank score</span>
+
+    <strong class="rerank-score-value">
+        {{ formatRerankScore(source.rerank_score) }}
+    </strong>
+
+</div>
+
+<div
+    v-if="source.rerank_score != null"
+    class="rerank-progress"
+>
+    <div
+        class="rerank-progress-fill"
+        :style="{
+            width: formatRerankScore(
+                source.rerank_score
+            )
+        }"
+    ></div>
+</div>
+
+<div
+    v-if="source.keyword_coverage != null"
+    class="source-score"
+>
+
+    <span>Keyword coverage</span>
+
+    <strong>
+        {{
+            formatRerankScore(
+                source.keyword_coverage
+            )
+        }}
+    </strong>
+
+</div>
 
                         <!-- Retrieval Methods -->
 
@@ -397,6 +749,38 @@ const copyAnswer = async () => {
                         </div>
 
                         <!-- Source Content -->
+
+
+<div class="source-metadata">
+
+    <div
+        v-if="source.document_date"
+        class="metadata-item"
+    >
+
+        <span>Document date</span>
+
+        <strong>
+            {{ source.document_date }}
+        </strong>
+
+    </div>
+
+    <div
+        v-if="source.author"
+        class="metadata-item"
+    >
+
+        <span>Author</span>
+
+        <strong>
+            {{ source.author }}
+        </strong>
+
+    </div>
+
+</div>
+
 
                         <p class="source-excerpt">
                             {{ source.content }}
