@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class SearchLog extends Model
 {
     protected $fillable = [
+        'ttft_ms',
         'organization_id',
         'user_id',
         'query',

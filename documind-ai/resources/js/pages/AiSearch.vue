@@ -1,6 +1,11 @@
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import {
+    ref,
+    computed,
+    onMounted,
+    onBeforeUnmount,
+} from 'vue';
 
 import { searchService }
     from '../services/searchService';
@@ -21,6 +26,33 @@ const topK = ref(3);
 const loading = ref(false);
 const error = ref('');
 const result = ref(null);
+
+const streamingAnswer = ref('');
+
+const streamingStatus = ref('');
+
+const isStreaming = ref(false);
+
+const wasStopped = ref(false);
+
+let abortController = null;
+
+const stopGeneration = () => {
+
+    if (abortController) {
+
+        wasStopped.value = true;
+
+        abortController.abort();
+    }
+};
+
+onBeforeUnmount(() => {
+
+    abortController?.abort();
+
+});
+
 
 const showFilters = ref(false);
 
@@ -135,6 +167,7 @@ const suggestions = [
 ];
 
 
+
 const askAI = async () => {
 
     if (!query.value.trim() || loading.value) {
@@ -158,41 +191,156 @@ const askAI = async () => {
 
     loading.value = true;
 
+    isStreaming.value = false;
+
+    wasStopped.value = false;
+
+    streamingAnswer.value = '';
+
+    streamingStatus.value =
+        'Retrieving relevant documents...';
+
     result.value = null;
 
     submittedQuery.value = query.value.trim();
 
     submittedFilters.value = buildFilters();
 
+    abortController = new AbortController();
+
+    const timeoutId = setTimeout(() => {
+
+        abortController?.abort();
+
+    }, 320000);
+
     try {
 
-        const response = await searchService.ask(
+        await searchService.askStream(
+
             props.organizationId,
+
             submittedQuery.value,
+
             topK.value,
-            submittedFilters.value
+
+            submittedFilters.value,
+
+            (event) => {
+
+                switch (event.type) {
+
+                    case 'status':
+
+                        streamingStatus.value =
+                            event.message;
+
+                        break;
+
+                    case 'sources':
+
+                        result.value = {
+
+                            answer: '',
+
+                            sources:
+                                event.sources ?? [],
+
+                            model: null,
+
+                            metrics: null,
+
+                        };
+
+                        break;
+
+                    case 'token':
+
+                        isStreaming.value = true;
+
+                        streamingAnswer.value +=
+                            event.content ?? '';
+
+                        if (!result.value) {
+
+                            result.value = {
+                                answer: '',
+                                sources: [],
+                                model: null,
+                                metrics: null,
+                            };
+                        }
+
+                        result.value.answer =
+                            streamingAnswer.value;
+
+                        break;
+
+                    case 'done':
+
+                        result.value = {
+                            answer: event.answer,
+
+                            sources:
+                                event.sources ?? [],
+
+                            model: event.model,
+
+                            metrics:
+                                event.metrics ?? null,
+                        };
+
+                        streamingAnswer.value =
+                            event.answer;
+
+                        isStreaming.value = false;
+
+                        break;
+                }
+            },
+
+            abortController.signal
+
         );
-
-        result.value = {
-            ...response.data,
-
-            sources: Array.isArray(response.data.sources)
-                ? response.data.sources
-                : [],
-        };
 
     } catch (err) {
 
-        console.error('AI Search failed:', err);
+        if (err.name === 'AbortError') {
 
-        error.value = err.response?.data?.message
-            || 'Unable to generate an answer.';
+            if (wasStopped.value) {
+
+                streamingStatus.value =
+                    'Generation stopped.';
+
+            } else {
+
+                error.value =
+                    'AI generation timed out.';
+            }
+
+        } else {
+
+            console.error(
+                'AI streaming failed:',
+                err
+            );
+
+            error.value = err.message
+                || 'Unable to generate an answer.';
+        }
 
     } finally {
 
+        clearTimeout(timeoutId);
+
         loading.value = false;
+
+        isStreaming.value = false;
+
+        abortController = null;
     }
 };
+
 
 
 const useSuggestion = (suggestion) => {
@@ -332,6 +480,19 @@ const copyAnswer = async () => {
                         ? 'Thinking...'
                         : 'Ask AI' }}
                 </button>
+
+
+<button
+    v-if="loading"
+    type="button"
+    class="stop-generation-button"
+    @click="stopGeneration"
+>
+    <span class="stop-generation-icon"></span>
+
+    Stop generating
+</button>
+
 
             </div>
 
@@ -518,18 +679,17 @@ const copyAnswer = async () => {
         <!-- Loading state -->
 
         <div
-            v-if="loading"
+            v-if="loading && !isStreaming"
             class="ai-loading"
             role="status"
         >
 
             <div class="ai-spinner"></div>
 
-            <h3>Searching your knowledge base...</h3>
+            <h3>{{ streamingStatus }}</h3>
 
             <p class="muted">
-                Retrieving relevant sources and
-                generating an answer.
+                DocuMind AI is processing your request.
             </p>
 
         </div>
@@ -559,6 +719,7 @@ const copyAnswer = async () => {
                     <button
                         type="button"
                         class="secondary-button"
+                        :disabled="loading || wasStopped || !!error"
                         @click="copyAnswer"
                     >
                         Copy answer
@@ -571,7 +732,35 @@ const copyAnswer = async () => {
                 </p>
 
                 <div class="ai-answer-text">
+
                     {{ result.answer }}
+
+                    <span
+                        v-if="isStreaming"
+                        class="streaming-cursor"
+                    ></span>
+
+                </div>
+
+                <div
+                    v-if="isStreaming"
+                    class="streaming-indicator"
+                >
+                    Generating answer...
+                </div>
+
+                <div
+                    v-if="wasStopped"
+                    class="generation-stopped"
+                >
+                    Generation stopped. This answer is incomplete.
+                </div>
+
+                <div
+                    v-if="error && !loading && result.answer"
+                    class="generation-stopped"
+                >
+                    Generation failed. This answer may be incomplete.
                 </div>
 
                 <div class="ai-answer-footer">
@@ -632,6 +821,22 @@ const copyAnswer = async () => {
                             result.metrics.total_ms
                         ) }}
                     </strong>
+                </div>
+
+                <div class="ai-metric-card">
+
+                    <span class="muted">
+                        Time to first token
+                    </span>
+
+                    <strong>
+                        {{
+                            formatTime(
+                                result.metrics.ttft_ms
+                            )
+                        }}
+                    </strong>
+
                 </div>
 
             </div>

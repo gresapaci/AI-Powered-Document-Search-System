@@ -1326,3 +1326,100 @@ button:disabled {
         flex-wrap: wrap;
     }
 }
+
+
+/* Streaming AI Responses */
+
+.stop-generation-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 10px 15px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #dc2626;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.stop-generation-button:hover {
+    background: #fee2e2;
+}
+
+.stop-generation-icon {
+    width: 10px;
+    height: 10px;
+    background: currentColor;
+    border-radius: 2px;
+}
+
+.streaming-cursor {
+    display: inline-block;
+    width: 7px;
+    height: 17px;
+    margin-left: 3px;
+    vertical-align: middle;
+    background: #6366f1;
+    border-radius: 2px;
+    animation: ai-cursor-blink 1s infinite;
+}
+
+@keyframes ai-cursor-blink {
+    0%, 49% {
+        opacity: 1;
+    }
+
+    50%, 100% {
+        opacity: 0;
+    }
+}
+
+.streaming-indicator {
+    margin-top: 14px;
+    color: #6366f1;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.generation-stopped {
+    margin-top: 14px;
+    padding: 10px 14px;
+    color: #92400e;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 7px;
+    font-size: 12px;
+}
+
+.ai-answer-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ai-performance-metrics {
+    grid-template-columns:
+        repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+    .ai-performance-metrics {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .ai-performance-metrics {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .streaming-cursor {
+        animation: none;
+    }
+}

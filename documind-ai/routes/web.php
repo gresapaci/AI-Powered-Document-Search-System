@@ -30,6 +30,11 @@ Route::prefix('organizations/{organization}')
             SearchController::class, 'ask'
         ])->middleware('throttle:5,1');
 
+       Route::post(
+             '/ask-stream',
+           [SearchController::class, 'askStream']
+            )->middleware('throttle:5,1');
+
         Route::get('/search-history', [
             SearchController::class, 'history'
         ]);

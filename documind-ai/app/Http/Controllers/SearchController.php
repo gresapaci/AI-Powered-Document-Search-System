@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\StreamingRagService;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\Organization;
 use App\Models\SearchLog;
 use App\Services\VectorSearchService;
@@ -15,6 +17,7 @@ use Throwable;
 
 class SearchController extends Controller
 {
+    
     /**
      * Semantic vector search.
      */
@@ -182,6 +185,175 @@ class SearchController extends Controller
             ], 503);
         }
     }
+
+
+public function askStream(
+    Request $request,
+    Organization $organization,
+    StreamingRagService $service
+): StreamedResponse {
+
+    Gate::authorize('search', $organization);
+
+    set_time_limit(360);
+
+    $validated = $request->validate([
+
+        'query' => [
+            'required',
+            'string',
+            'max:500',
+        ],
+
+        'top_k' => [
+            'sometimes',
+            'integer',
+            'min:1',
+            'max:5',
+        ],
+
+        ...$this->filterRules(
+            $request,
+            $organization
+        ),
+    ]);
+
+    $user = $request->user();
+
+    return response()->stream(
+
+        function () use (
+            $user,
+            $organization,
+            $validated,
+            $service
+        ) {
+
+            $emit = function (array $event): void {
+
+                echo json_encode(
+                    $event,
+                    JSON_UNESCAPED_UNICODE
+                    | JSON_THROW_ON_ERROR
+                ) . "\n";
+
+                if (ob_get_level() > 0) {
+                    ob_flush();
+                }
+
+                flush();
+            };
+
+            try {
+
+                foreach (
+                    $service->stream(
+                        $user,
+                        $organization,
+                        $validated['query'],
+                        $validated['top_k'] ?? 3,
+                        $validated['filters'] ?? []
+                    ) as $event
+                ) {
+
+                    if (connection_aborted()) {
+                        break;
+                    }
+
+                    Gate::forUser($user)
+                        ->authorize(
+                            'search',
+                            $organization
+                        );
+
+                    if ($event['type'] === 'done') {
+
+                        $metrics =
+                            $event['metrics'] ?? [];
+
+                        SearchLog::create([
+
+                            'organization_id' =>
+                                $organization->id,
+
+                            'user_id' =>
+                                $user->id,
+
+                            'query' =>
+                                $validated['query'],
+
+                            'model' =>
+                                $event['model'] ?? null,
+
+                            'sources_count' =>
+                                count(
+                                    $event['sources'] ?? []
+                                ),
+
+                            'retrieval_ms' =>
+                                $metrics['retrieval_ms'] ?? 0,
+
+                            'generation_ms' =>
+                                $metrics['generation_ms'] ?? 0,
+
+                            'total_ms' =>
+                                $metrics['total_ms'] ?? 0,
+
+                            'ttft_ms' =>
+                                $metrics['ttft_ms'] ?? null,
+
+                            'input_tokens' =>
+                                $metrics['input_tokens'] ?? 0,
+
+                            'output_tokens' =>
+                                $metrics['output_tokens'] ?? 0,
+                        ]);
+                    }
+
+                    $emit($event);
+                }
+
+            } catch (AuthorizationException $exception) {
+
+                if (!connection_aborted()) {
+
+                    $emit([
+                        'type' => 'error',
+                        'message' =>
+                            'You no longer have access to this organization.',
+                    ]);
+                }
+
+            } catch (Throwable $exception) {
+
+                report($exception);
+
+                if (!connection_aborted()) {
+
+                    $emit([
+                        'type' => 'error',
+                        'message' =>
+                            'Unable to complete AI generation. Please try again.',
+                    ]);
+                }
+            }
+        },
+
+        200,
+
+        [
+            'Content-Type' =>
+                'application/x-ndjson; charset=UTF-8',
+
+            'Cache-Control' =>
+                'no-cache, no-store, no-transform',
+
+            'X-Accel-Buffering' =>
+                'no',
+        ]
+    );
+}
+
 
     /**
      * Retrieve the authenticated user's search history
