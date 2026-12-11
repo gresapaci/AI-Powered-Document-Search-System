@@ -19,11 +19,11 @@ return new class extends Migration
             ) STORED
         ");
 
-        DB::statement("
+        DB::statement('
             CREATE INDEX document_chunks_search_vector_gin
             ON document_chunks
             USING GIN (search_vector)
-        ");
+        ');
     }
 
     public function down(): void
@@ -32,14 +32,14 @@ return new class extends Migration
             return;
         }
 
-        DB::statement("
+        DB::statement('
             DROP INDEX IF EXISTS
             document_chunks_search_vector_gin
-        ");
+        ');
 
-        DB::statement("
+        DB::statement('
             ALTER TABLE document_chunks
             DROP COLUMN IF EXISTS search_vector
-        ");
+        ');
     }
 };

@@ -6,6 +6,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Services\AnswerEvaluationService;
 use App\Services\StreamingRagService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -52,7 +53,7 @@ class EvaluateAnswers extends Command
             $this->option('dataset')
         );
 
-        if (!is_file($path)) {
+        if (! is_file($path)) {
 
             $this->error(
                 'Evaluation dataset not found.'
@@ -158,8 +159,7 @@ class EvaluateAnswers extends Command
         if ($validator->fails()) {
 
             foreach (
-                $validator->errors()->all()
-                as $error
+                $validator->errors()->all() as $error
             ) {
 
                 $this->error($error);
@@ -204,8 +204,8 @@ class EvaluateAnswers extends Command
             }
 
             if (
-                !$answerable
-                && !empty($case['relevant_sources'])
+                ! $answerable
+                && ! empty($case['relevant_sources'])
             ) {
 
                 $this->error(
@@ -216,8 +216,8 @@ class EvaluateAnswers extends Command
             }
 
             if (
-                !empty($filters['document_id'])
-                && !$documents->has(
+                ! empty($filters['document_id'])
+                && ! $documents->has(
                     $filters['document_id']
                 )
             ) {
@@ -230,8 +230,8 @@ class EvaluateAnswers extends Command
             }
 
             if (
-                !empty($filters['date_from'])
-                && !empty($filters['date_to'])
+                ! empty($filters['date_from'])
+                && ! empty($filters['date_to'])
                 && $filters['date_from']
                     > $filters['date_to']
             ) {
@@ -244,8 +244,7 @@ class EvaluateAnswers extends Command
             }
 
             foreach (
-                $case['relevant_sources']
-                as $source
+                $case['relevant_sources'] as $source
             ) {
 
                 $document = $documents->get(
@@ -253,7 +252,7 @@ class EvaluateAnswers extends Command
                 );
 
                 if (
-                    !$document
+                    ! $document
                     || $source['page_number']
                         > $document->page_count
                 ) {
@@ -266,7 +265,7 @@ class EvaluateAnswers extends Command
                 }
 
                 if (
-                    !empty($filters['document_id'])
+                    ! empty($filters['document_id'])
                     && (int) $document->id
                         !== (int) $filters['document_id']
                 ) {
@@ -284,17 +283,17 @@ class EvaluateAnswers extends Command
 
                 if (
                     (
-                        !empty($filters['date_from'])
+                        ! empty($filters['date_from'])
                         && (
-                            !$date
+                            ! $date
                             || $date < $filters['date_from']
                         )
                     )
                     ||
                     (
-                        !empty($filters['date_to'])
+                        ! empty($filters['date_to'])
                         && (
-                            !$date
+                            ! $date
                             || $date > $filters['date_to']
                         )
                     )
@@ -308,7 +307,7 @@ class EvaluateAnswers extends Command
                 }
 
                 if (
-                    !empty($filters['author'])
+                    ! empty($filters['author'])
                     && mb_strtolower($document->author ?? '')
                         !== mb_strtolower(trim($filters['author']))
                 ) {
@@ -327,20 +326,20 @@ class EvaluateAnswers extends Command
         );
 
         $this->line(
-            'Organization: ' . $organization->name
+            'Organization: '.$organization->name
         );
 
         $this->line(
-            'Questions: ' . count($dataset)
+            'Questions: '.count($dataset)
         );
 
         $this->line(
-            'Top K: ' . $topK
+            'Top K: '.$topK
         );
 
         $this->line(
             'Model: '
-            . config('services.ollama.chat_model')
+            .config('services.ollama.chat_model')
         );
 
         $this->newLine();
@@ -356,7 +355,7 @@ class EvaluateAnswers extends Command
         foreach ($dataset as $case) {
 
             $this->line(
-                'Evaluating: ' . $case['id']
+                'Evaluating: '.$case['id']
             );
 
             try {
@@ -407,32 +406,23 @@ class EvaluateAnswers extends Command
 
                     'question' => $case['question'],
 
-                    'category' =>
-                        $case['category'] ?? 'general',
+                    'category' => $case['category'] ?? 'general',
 
-                    'filters' =>
-                        $case['filters'] ?? [],
+                    'filters' => $case['filters'] ?? [],
 
-                    'expected_answer' =>
-                        $case['expected_answer'],
+                    'expected_answer' => $case['expected_answer'],
 
-                    'generated_answer' =>
-                        $result['answer'],
+                    'generated_answer' => $result['answer'],
 
-                    'expected_sources' =>
-                        $case['relevant_sources'],
+                    'expected_sources' => $case['relevant_sources'],
 
-                    'retrieved_sources' =>
-                        $result['sources'] ?? [],
+                    'retrieved_sources' => $result['sources'] ?? [],
 
-                    'model' =>
-                        $result['model'] ?? null,
+                    'model' => $result['model'] ?? null,
 
-                    'evaluation' =>
-                        $evaluation,
+                    'evaluation' => $evaluation,
 
-                    'performance' =>
-                        $result['metrics'] ?? [],
+                    'performance' => $result['metrics'] ?? [],
 
                     'manual_review' => [
 
@@ -476,12 +466,11 @@ class EvaluateAnswers extends Command
                 ];
 
             } catch (
-                \Illuminate\Auth\Access\AuthorizationException
+                AuthorizationException
                 $exception
             ) {
 
                 throw $exception;
-
             } catch (Throwable $exception) {
 
                 report($exception);
@@ -508,108 +497,90 @@ class EvaluateAnswers extends Command
         $answerableScores = array_values(
             array_filter(
                 $scores,
-                fn ($score) =>
-                    $score['answerable']
+                fn ($score) => $score['answerable']
             )
         );
 
         $unanswerableScores = array_values(
             array_filter(
                 $scores,
-                fn ($score) =>
-                    !$score['answerable']
+                fn ($score) => ! $score['answerable']
             )
         );
 
         $summary = [
 
-            'questions_count' =>
-                count($dataset),
+            'questions_count' => count($dataset),
 
-            'completed_count' =>
-                $completed,
+            'completed_count' => $completed,
 
-            'error_count' =>
-                $errors,
+            'error_count' => $errors,
 
-            'mean_citation_validity' =>
-                $this->average(
-                    $answerableScores,
-                    'citation_validity'
-                ),
+            'mean_citation_validity' => $this->average(
+                $answerableScores,
+                'citation_validity'
+            ),
 
-            'mean_citation_coverage' =>
-                $this->average(
-                    $answerableScores,
-                    'citation_coverage'
-                ),
+            'mean_citation_coverage' => $this->average(
+                $answerableScores,
+                'citation_coverage'
+            ),
 
-            'mean_citation_relevance' =>
-                $this->average(
-                    $answerableScores,
-                    'citation_relevance'
-                ),
+            'mean_citation_relevance' => $this->average(
+                $answerableScores,
+                'citation_relevance'
+            ),
 
-            'mean_expected_source_coverage' =>
-                $this->average(
-                    $answerableScores,
-                    'expected_source_coverage'
-                ),
+            'mean_expected_source_coverage' => $this->average(
+                $answerableScores,
+                'expected_source_coverage'
+            ),
 
-            'mean_answer_similarity' =>
-                $this->average(
-                    $answerableScores,
-                    'answer_similarity'
-                ),
+            'mean_answer_similarity' => $this->average(
+                $answerableScores,
+                'answer_similarity'
+            ),
 
-            'abstention_accuracy' =>
-                $completed > 0
+            'abstention_accuracy' => $completed > 0
 
                     ? count(
                         array_filter(
                             $scores,
-                            fn ($score) =>
-                                $score['abstention_correct']
+                            fn ($score) => $score['abstention_correct']
                         )
                     ) / $completed
 
                     : null,
 
-            'unanswerable_accuracy' =>
-                count($unanswerableScores) > 0
+            'unanswerable_accuracy' => count($unanswerableScores) > 0
 
                     ? count(
                         array_filter(
                             $unanswerableScores,
-                            fn ($score) =>
-                                $score['abstention_correct']
+                            fn ($score) => $score['abstention_correct']
                         )
                     ) / count($unanswerableScores)
 
                     : null,
 
-            'answers_with_valid_citations' =>
-                count($answerableScores) > 0
+            'answers_with_valid_citations' => count($answerableScores) > 0
 
                     ? count(
                         array_filter(
                             $answerableScores,
-                            fn ($score) =>
-                                $score['citation_validity'] === 1.0
-                                && !$score['citation_error']
+                            fn ($score) => $score['citation_validity'] === 1.0
+                                && ! $score['citation_error']
                         )
                     ) / count($answerableScores)
 
                     : null,
 
-            'citation_error_count' =>
-                count(
-                    array_filter(
-                        $scores,
-                        fn ($score) =>
-                            $score['citation_error']
-                    )
-                ),
+            'citation_error_count' => count(
+                array_filter(
+                    $scores,
+                    fn ($score) => $score['citation_error']
+                )
+            ),
 
             'groundedness_score' => null,
 
@@ -637,63 +608,63 @@ class EvaluateAnswers extends Command
 
         $this->info(
             'Completed: '
-            . $completed
-            . '/'
-            . count($dataset)
+            .$completed
+            .'/'
+            .count($dataset)
         );
 
         $this->info(
             'Mean Citation Validity: '
-            . $this->percentage(
+            .$this->percentage(
                 $summary['mean_citation_validity']
             )
         );
 
         $this->info(
             'Mean Citation Coverage: '
-            . $this->percentage(
+            .$this->percentage(
                 $summary['mean_citation_coverage']
             )
         );
 
         $this->info(
             'Mean Citation Relevance: '
-            . $this->percentage(
+            .$this->percentage(
                 $summary['mean_citation_relevance']
             )
         );
 
         $this->info(
             'Mean Expected Source Coverage: '
-            . $this->percentage(
+            .$this->percentage(
                 $summary['mean_expected_source_coverage']
             )
         );
 
         $this->info(
             'Mean Answer Similarity: '
-            . $this->percentage(
+            .$this->percentage(
                 $summary['mean_answer_similarity']
             )
         );
 
         $this->info(
             'Answers With Valid Citations: '
-            . $this->percentage(
+            .$this->percentage(
                 $summary['answers_with_valid_citations']
             )
         );
 
         $this->info(
             'Abstention Accuracy: '
-            . $this->percentage(
+            .$this->percentage(
                 $summary['abstention_accuracy']
             )
         );
 
         $this->info(
             'Unanswerable Accuracy: '
-            . $this->percentage(
+            .$this->percentage(
                 $summary['unanswerable_accuracy']
             )
         );
@@ -704,32 +675,23 @@ class EvaluateAnswers extends Command
 
         $report = [
 
-            'created_at' =>
-                now()->toIso8601String(),
+            'created_at' => now()->toIso8601String(),
 
-            'organization_id' =>
-                $organization->id,
+            'organization_id' => $organization->id,
 
-            'dataset' =>
-                $this->option('dataset'),
+            'dataset' => $this->option('dataset'),
 
-            'dataset_hash' =>
-                hash_file('sha256', $path),
+            'dataset_hash' => hash_file('sha256', $path),
 
-            'top_k' =>
-                $topK,
+            'top_k' => $topK,
 
-            'chat_model' =>
-                config('services.ollama.chat_model'),
+            'chat_model' => config('services.ollama.chat_model'),
 
-            'embedding_model' =>
-                config('services.ollama.embedding_model'),
+            'embedding_model' => config('services.ollama.embedding_model'),
 
-            'summary' =>
-                $summary,
+            'summary' => $summary,
 
-            'details' =>
-                $details,
+            'details' => $details,
         ];
 
         Gate::forUser($user)
@@ -737,21 +699,21 @@ class EvaluateAnswers extends Command
 
         $filename = 'evaluation/'
 
-            . $organization->id
+            .$organization->id
 
-            . '/answers/'
+            .'/answers/'
 
-            . now()->format('Y-m-d_H-i-s-u')
+            .now()->format('Y-m-d_H-i-s-u')
 
-            . '_'
+            .'_'
 
-            . pathinfo($path, PATHINFO_FILENAME)
+            .pathinfo($path, PATHINFO_FILENAME)
 
-            . '_top'
+            .'_top'
 
-            . $topK
+            .$topK
 
-            . '.json';
+            .'.json';
 
         $saved = Storage::disk('local')->put(
 
@@ -765,7 +727,7 @@ class EvaluateAnswers extends Command
             )
         );
 
-        if (!$saved) {
+        if (! $saved) {
 
             $this->error(
                 'Unable to save evaluation report.'
@@ -776,7 +738,7 @@ class EvaluateAnswers extends Command
 
         $this->info(
             'Report saved: '
-            . Storage::disk('local')->path($filename)
+            .Storage::disk('local')->path($filename)
         );
 
         return $errors === 0
@@ -822,6 +784,6 @@ class EvaluateAnswers extends Command
             : number_format(
                 $value * 100,
                 2
-            ) . '%';
+            ).'%';
     }
 }

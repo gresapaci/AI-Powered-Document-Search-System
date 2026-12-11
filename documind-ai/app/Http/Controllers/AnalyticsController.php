@@ -97,34 +97,27 @@ class AnalyticsController extends Controller
             $activity[] = [
                 'date' => $date,
 
-                'searches' =>
-                    (int) ($row->searches ?? 0),
+                'searches' => (int) ($row->searches ?? 0),
 
-                'average_response_ms' =>
-                    $this->roundMetric(
-                        $row->average_response_ms ?? null
-                    ),
+                'average_response_ms' => $this->roundMetric(
+                    $row->average_response_ms ?? null
+                ),
 
-                'average_retrieval_ms' =>
-                    $this->roundMetric(
-                        $row->average_retrieval_ms ?? null
-                    ),
+                'average_retrieval_ms' => $this->roundMetric(
+                    $row->average_retrieval_ms ?? null
+                ),
 
-                'average_generation_ms' =>
-                    $this->roundMetric(
-                        $row->average_generation_ms ?? null
-                    ),
+                'average_generation_ms' => $this->roundMetric(
+                    $row->average_generation_ms ?? null
+                ),
 
-                'average_ttft_ms' =>
-                    $this->roundMetric(
-                        $row->average_ttft_ms ?? null
-                    ),
+                'average_ttft_ms' => $this->roundMetric(
+                    $row->average_ttft_ms ?? null
+                ),
 
-                'input_tokens' =>
-                    (int) ($row->input_tokens ?? 0),
+                'input_tokens' => (int) ($row->input_tokens ?? 0),
 
-                'output_tokens' =>
-                    (int) ($row->output_tokens ?? 0),
+                'output_tokens' => (int) ($row->output_tokens ?? 0),
             ];
         }
 
@@ -152,26 +145,21 @@ class AnalyticsController extends Controller
 
                 'searches' => (int) $row->searches,
 
-                'average_response_ms' =>
-                    $this->roundMetric(
-                        $row->average_response_ms
-                    ),
+                'average_response_ms' => $this->roundMetric(
+                    $row->average_response_ms
+                ),
 
-                'average_generation_ms' =>
-                    $this->roundMetric(
-                        $row->average_generation_ms
-                    ),
+                'average_generation_ms' => $this->roundMetric(
+                    $row->average_generation_ms
+                ),
 
-                'average_ttft_ms' =>
-                    $this->roundMetric(
-                        $row->average_ttft_ms
-                    ),
+                'average_ttft_ms' => $this->roundMetric(
+                    $row->average_ttft_ms
+                ),
 
-                'input_tokens' =>
-                    (int) $row->input_tokens,
+                'input_tokens' => (int) $row->input_tokens,
 
-                'output_tokens' =>
-                    (int) $row->output_tokens,
+                'output_tokens' => (int) $row->output_tokens,
             ])
             ->values();
 
@@ -269,48 +257,38 @@ class AnalyticsController extends Controller
             'period' => [
                 'days' => $days,
 
-                'date_from' =>
-                    $startDate->format('Y-m-d'),
+                'date_from' => $startDate->format('Y-m-d'),
 
-                'date_to' =>
-                    $endDate->format('Y-m-d'),
+                'date_to' => $endDate->format('Y-m-d'),
             ],
 
             'overview' => [
 
-                'total_searches' =>
-                    (int) $overview->total_searches,
+                'total_searches' => (int) $overview->total_searches,
 
-                'average_response_ms' =>
-                    $this->roundMetric(
-                        $overview->average_response_ms
-                    ),
+                'average_response_ms' => $this->roundMetric(
+                    $overview->average_response_ms
+                ),
 
-                'average_retrieval_ms' =>
-                    $this->roundMetric(
-                        $overview->average_retrieval_ms
-                    ),
+                'average_retrieval_ms' => $this->roundMetric(
+                    $overview->average_retrieval_ms
+                ),
 
-                'average_generation_ms' =>
-                    $this->roundMetric(
-                        $overview->average_generation_ms
-                    ),
+                'average_generation_ms' => $this->roundMetric(
+                    $overview->average_generation_ms
+                ),
 
-                'average_ttft_ms' =>
-                    $this->roundMetric(
-                        $overview->average_ttft_ms
-                    ),
+                'average_ttft_ms' => $this->roundMetric(
+                    $overview->average_ttft_ms
+                ),
 
-                'average_sources' =>
-                    $this->roundMetric(
-                        $overview->average_sources
-                    ),
+                'average_sources' => $this->roundMetric(
+                    $overview->average_sources
+                ),
 
-                'total_input_tokens' =>
-                    (int) $overview->total_input_tokens,
+                'total_input_tokens' => (int) $overview->total_input_tokens,
 
-                'total_output_tokens' =>
-                    (int) $overview->total_output_tokens,
+                'total_output_tokens' => (int) $overview->total_output_tokens,
             ],
 
             'activity' => $activity,
@@ -319,26 +297,19 @@ class AnalyticsController extends Controller
 
             'documents' => [
 
-                'total_documents' =>
-                    $totalDocuments,
+                'total_documents' => $totalDocuments,
 
-                'ready_documents' =>
-                    $readyDocuments,
+                'ready_documents' => $readyDocuments,
 
-                'failed_documents' =>
-                    $failedDocuments,
+                'failed_documents' => $failedDocuments,
 
-                'pending_documents' =>
-                    $pendingDocuments,
+                'pending_documents' => $pendingDocuments,
 
-                'total_chunks' =>
-                    $totalChunks,
+                'total_chunks' => $totalChunks,
 
-                'total_pages' =>
-                    (int) $documentSummary->total_pages,
+                'total_pages' => (int) $documentSummary->total_pages,
 
-                'total_words' =>
-                    (int) $documentSummary->total_words,
+                'total_words' => (int) $documentSummary->total_words,
             ],
         ]);
     }

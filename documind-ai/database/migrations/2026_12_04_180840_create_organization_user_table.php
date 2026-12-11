@@ -24,14 +24,14 @@ return new class extends Migration
                 'owner',
                 'admin',
                 'member',
-                'viewer'
+                'viewer',
             ])->default('member');
 
             $table->timestamps();
 
             $table->unique([
                 'organization_id',
-                'user_id'
+                'user_id',
             ]);
         });
     }

@@ -47,7 +47,7 @@ return new class extends Migration
 
             $table->index([
                 'organization_id',
-                'created_at'
+                'created_at',
             ]);
         });
     }

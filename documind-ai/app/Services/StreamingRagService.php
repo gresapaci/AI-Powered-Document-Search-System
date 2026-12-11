@@ -64,8 +64,7 @@ class StreamingRagService
             yield [
                 'type' => 'done',
 
-                'answer' =>
-                    'No relevant information was found in your documents.',
+                'answer' => 'No relevant information was found in your documents.',
 
                 'sources' => [],
 
@@ -114,26 +113,19 @@ class StreamingRagService
         $context = array_map(
             fn ($source) => [
 
-                'source_number' =>
-                    $source['source_number'],
+                'source_number' => $source['source_number'],
 
-                'citation' =>
-                    '[' . $source['source_number'] . ']',
+                'citation' => '['.$source['source_number'].']',
 
-                'document' =>
-                    $source['title'],
+                'document' => $source['title'],
 
-                'page' =>
-                    $source['page_number'],
+                'page' => $source['page_number'],
 
-                'author' =>
-                    $source['author'] ?? null,
+                'author' => $source['author'] ?? null,
 
-                'date' =>
-                    $source['document_date'] ?? null,
+                'date' => $source['document_date'] ?? null,
 
-                'content' =>
-                    $source['content'],
+                'content' => $source['content'],
             ],
             $sources
         );
@@ -280,8 +272,7 @@ PROMPT
         );
 
         foreach (
-            $this->chatService->stream($messages)
-            as $data
+            $this->chatService->stream($messages) as $data
         ) {
 
             if (connection_aborted()) {
@@ -334,7 +325,7 @@ PROMPT
             return;
         }
 
-        if (!$completed || trim($answer) === '') {
+        if (! $completed || trim($answer) === '') {
 
             throw new RuntimeException(
                 'AI generation did not complete.'
@@ -373,7 +364,7 @@ PROMPT
             )
         );
 
-        if (!empty($invalidCitations)) {
+        if (! empty($invalidCitations)) {
 
             $answer =
                 'The generated answer contained invalid citations. Please try again.';

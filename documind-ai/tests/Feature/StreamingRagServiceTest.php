@@ -7,8 +7,8 @@ use App\Models\User;
 use App\Services\HybridSearchService;
 use App\Services\OllamaChatService;
 use App\Services\StreamingRagService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
 use Tests\TestCase;
 
@@ -156,8 +156,7 @@ class StreamingRagServiceTest extends TestCase
 
         $tokens = array_filter(
             $events,
-            fn ($event) =>
-                $event['type'] === 'token'
+            fn ($event) => $event['type'] === 'token'
         );
 
         $this->assertCount(2, $tokens);

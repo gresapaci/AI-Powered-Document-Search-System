@@ -30,7 +30,7 @@ class ProcessDocument implements ShouldQueue
 
         $document = Document::find($this->documentId);
 
-        if (!$document) {
+        if (! $document) {
             return;
         }
 
@@ -52,7 +52,7 @@ class ProcessDocument implements ShouldQueue
 
         $disk = Storage::disk('local');
 
-        if (!$disk->exists($document->file_path)) {
+        if (! $disk->exists($document->file_path)) {
             throw new RuntimeException(
                 'Document file not found.'
             );
@@ -83,8 +83,7 @@ class ProcessDocument implements ShouldQueue
         Document::whereKey($this->documentId)
             ->update([
                 'status' => 'failed',
-                'error_message' =>
-                    'Document extraction failed.',
+                'error_message' => 'Document extraction failed.',
             ]);
 
         report($exception);

@@ -46,7 +46,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_identical_metrics_pass(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $metrics = [
             'mean_recall' => 1.0,
@@ -69,7 +69,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_improved_metrics_pass(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $result = $service->compare(
             [
@@ -88,7 +88,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_small_regression_within_tolerance_passes(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $result = $service->compare(
             [
@@ -107,7 +107,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_regression_beyond_tolerance_fails(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $result = $service->compare(
             [
@@ -136,7 +136,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_exact_tolerance_boundary_passes(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $result = $service->compare(
             [
@@ -155,7 +155,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_lower_error_count_is_an_improvement(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $result = $service->compare(
             ['error_count' => 2],
@@ -173,7 +173,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_new_errors_fail_regression(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $result = $service->compare(
             ['error_count' => 0],
@@ -192,7 +192,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_nullable_metrics_can_be_skipped(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $result = $service->compare(
             [
@@ -227,7 +227,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_metric_becoming_unavailable_fails(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $result = $service->compare(
             ['citation_validity' => 1.0],
@@ -246,7 +246,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_missing_metric_is_rejected(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $this->expectException(
             InvalidArgumentException::class
@@ -266,7 +266,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_compatible_reports_are_accepted(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $report = $this->baselineReport();
 
@@ -281,7 +281,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_different_datasets_are_rejected(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $baseline = $this->baselineReport();
 
@@ -303,7 +303,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_different_top_k_is_rejected(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $baseline = $this->baselineReport();
 
@@ -324,7 +324,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_different_embedding_model_is_rejected(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $baseline = $this->baselineReport();
 
@@ -346,7 +346,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_latency_regression_generates_warning(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $result = $service->compareLatency(
             200,
@@ -368,7 +368,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_latency_within_tolerance_passes(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $result = $service->compareLatency(
             200,
@@ -384,7 +384,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_incomplete_answer_report_is_rejected(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $baseline = $this->baselineReport();
 
@@ -413,7 +413,7 @@ class RegressionEvaluationServiceTest extends TestCase
 
     public function test_all_skipped_metrics_do_not_pass(): void
     {
-        $service = new RegressionEvaluationService();
+        $service = new RegressionEvaluationService;
 
         $result = $service->compare(
             ['citation_validity' => null],

@@ -33,7 +33,7 @@ class EmbeddingService
                 rtrim(
                     config('services.ollama.base_url'),
                     '/'
-                ) . '/api/embed',
+                ).'/api/embed',
                 [
                     'model' => $model,
                     'input' => $texts,
@@ -45,7 +45,7 @@ class EmbeddingService
         $embeddings = $response->json('embeddings');
 
         if (
-            !is_array($embeddings) ||
+            ! is_array($embeddings) ||
             count($embeddings) !== count($texts)
         ) {
             throw new RuntimeException(
@@ -56,7 +56,7 @@ class EmbeddingService
         foreach ($embeddings as $vector) {
 
             if (
-                !is_array($vector) ||
+                ! is_array($vector) ||
                 count($vector) !== $dimensions ||
                 $dimensions !== 1024
             ) {
@@ -67,8 +67,8 @@ class EmbeddingService
 
             foreach ($vector as $value) {
                 if (
-                    !is_numeric($value) ||
-                    !is_finite((float) $value)
+                    ! is_numeric($value) ||
+                    ! is_finite((float) $value)
                 ) {
                     throw new RuntimeException(
                         'Invalid vector value.'
@@ -97,7 +97,7 @@ class EmbeddingService
     {
         return $this->generateSingle(
             'Represent this sentence for searching relevant passages: '
-            . $query
+            .$query
         );
     }
 }

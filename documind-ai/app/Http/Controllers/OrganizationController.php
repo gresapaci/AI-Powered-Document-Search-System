@@ -138,14 +138,14 @@ class OrganizationController extends Controller
             }
         );
 
-        if (!$added) {
+        if (! $added) {
             return response()->json([
-                'message' => 'User is already a member.'
+                'message' => 'User is already a member.',
             ], 409);
         }
 
         return response()->json([
-            'message' => 'Member added successfully.'
+            'message' => 'Member added successfully.',
         ], 201);
     }
 
@@ -171,7 +171,7 @@ class OrganizationController extends Controller
         );
 
         return response()->json([
-            'message' => 'Role updated successfully.'
+            'message' => 'Role updated successfully.',
         ]);
     }
 }

@@ -35,7 +35,7 @@ class RetrievalMetricsService
 
             $key = $this->sourceKey($source);
 
-            if (!isset($expected[$key])) {
+            if (! isset($expected[$key])) {
                 continue;
             }
 
@@ -99,8 +99,8 @@ class RetrievalMetricsService
     private function sourceKey(array $source): string
     {
         return (int) $source['document_id']
-            . ':'
-            . (int) $source['page_number'];
+            .':'
+            .(int) $source['page_number'];
     }
 
     public function aggregate(array $evaluations): array

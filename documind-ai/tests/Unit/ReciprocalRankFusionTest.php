@@ -9,7 +9,7 @@ class ReciprocalRankFusionTest extends TestCase
 {
     public function test_results_are_deduplicated(): void
     {
-        $service = new ReciprocalRankFusion();
+        $service = new ReciprocalRankFusion;
 
         $results = $service->fuse([
             'semantic' => [
@@ -29,7 +29,7 @@ class ReciprocalRankFusionTest extends TestCase
 
     public function test_rrf_score_is_correct(): void
     {
-        $results = (new ReciprocalRankFusion())->fuse([
+        $results = (new ReciprocalRankFusion)->fuse([
             'semantic' => [
                 ['chunk_id' => 1],
             ],
@@ -47,7 +47,7 @@ class ReciprocalRankFusionTest extends TestCase
 
     public function test_empty_rankings_return_empty_results(): void
     {
-        $results = (new ReciprocalRankFusion())->fuse([
+        $results = (new ReciprocalRankFusion)->fuse([
             'semantic' => [],
             'keyword' => [],
         ]);
@@ -57,7 +57,7 @@ class ReciprocalRankFusionTest extends TestCase
 
     public function test_keyword_only_result_is_preserved(): void
     {
-        $results = (new ReciprocalRankFusion())->fuse([
+        $results = (new ReciprocalRankFusion)->fuse([
             'semantic' => [],
             'keyword' => [
                 ['chunk_id' => 5, 'keyword_score' => 0.8],
@@ -80,7 +80,7 @@ class ReciprocalRankFusionTest extends TestCase
 
     public function test_duplicate_in_one_ranking_is_not_counted_twice(): void
     {
-        $results = (new ReciprocalRankFusion())->fuse([
+        $results = (new ReciprocalRankFusion)->fuse([
             'semantic' => [
                 ['chunk_id' => 1],
                 ['chunk_id' => 1],

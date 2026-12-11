@@ -82,7 +82,7 @@ class VectorSearchSettings
                 'strict_order'
             );
 
-            if (!in_array(
+            if (! in_array(
                 $iterativeScan,
                 ['off', 'strict_order'],
                 true

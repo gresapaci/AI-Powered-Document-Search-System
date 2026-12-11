@@ -85,7 +85,7 @@ class DocumentController extends Controller
             'local'
         );
 
-        if (!$path) {
+        if (! $path) {
             throw new RuntimeException(
                 'Unable to store document.'
             );
@@ -101,16 +101,14 @@ class DocumentController extends Controller
                         PATHINFO_FILENAME
                     ),
 
-                'original_name' =>
-                    $file->getClientOriginalName(),
+                'original_name' => $file->getClientOriginalName(),
 
                 'file_path' => $path,
                 'mime_type' => $file->getMimeType(),
                 'file_size' => $file->getSize(),
                 'author' => $validated['author'] ?? null,
 
-                'document_date' =>
-                    $validated['document_date'] ?? null,
+                'document_date' => $validated['document_date'] ?? null,
 
                 'status' => 'pending',
             ]);
@@ -127,8 +125,7 @@ class DocumentController extends Controller
 
             $document->update([
                 'status' => 'failed',
-                'error_message' =>
-                    'Unable to queue document.',
+                'error_message' => 'Unable to queue document.',
             ]);
 
             report($exception);
@@ -208,7 +205,7 @@ class DocumentController extends Controller
 
         $document->delete();
 
-        if (!Storage::disk('local')->delete($path)) {
+        if (! Storage::disk('local')->delete($path)) {
             report(new RuntimeException(
                 'Document file cleanup failed.'
             ));

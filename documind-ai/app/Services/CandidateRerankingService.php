@@ -37,8 +37,7 @@ class CandidateRerankingService
         $maxHybridScore = max(
             0.000001,
             max(array_map(
-                fn ($candidate) =>
-                    (float) ($candidate['hybrid_score'] ?? 0),
+                fn ($candidate) => (float) ($candidate['hybrid_score'] ?? 0),
                 $candidates
             ))
         );
@@ -144,7 +143,7 @@ class CandidateRerankingService
 
             $tokens = array_filter(
                 $tokens,
-                fn ($token) => !in_array(
+                fn ($token) => ! in_array(
                     $token,
                     self::STOP_WORDS,
                     true

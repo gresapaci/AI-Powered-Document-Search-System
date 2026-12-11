@@ -162,10 +162,7 @@ return [
     */
 
     'features' => [
-    Features::registration(),
-],
+        Features::registration(),
+    ],
 
 ];
-
-
-

@@ -42,8 +42,7 @@ class EmbeddingServiceTest extends TestCase
         $this->assertSame(0.2, $result['embeddings'][1][0]);
         $this->assertSame(7, $result['tokens']);
 
-        Http::assertSent(fn (Request $request) =>
-            $request['model'] === 'test-model'
+        Http::assertSent(fn (Request $request) => $request['model'] === 'test-model'
             && $request['input'] === ['first', 'second']
         );
     }

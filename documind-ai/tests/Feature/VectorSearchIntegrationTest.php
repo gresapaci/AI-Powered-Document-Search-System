@@ -100,13 +100,13 @@ class VectorSearchIntegrationTest extends TestCase
     {
         DB::transaction(function () {
 
-            DB::statement("
+            DB::statement('
                 CREATE TEMP TABLE vector_test_items (
                     id integer PRIMARY KEY,
                     organization_id integer NOT NULL,
                     embedding vector(3) NOT NULL
                 ) ON COMMIT DROP
-            ");
+            ');
 
             DB::statement("
                 INSERT INTO vector_test_items
@@ -118,13 +118,13 @@ class VectorSearchIntegrationTest extends TestCase
                     (4, 1, '[0,1,0]')
             ");
 
-            DB::statement("
+            DB::statement('
                 CREATE INDEX vector_test_hnsw
                 ON vector_test_items
                 USING hnsw (
                     embedding vector_cosine_ops
                 )
-            ");
+            ');
 
             app(VectorSearchSettings::class)
                 ->apply('hnsw');

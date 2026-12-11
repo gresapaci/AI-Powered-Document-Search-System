@@ -10,7 +10,7 @@ class ChunkingServiceTest extends TestCase
 {
     public function test_short_text_creates_one_chunk(): void
     {
-        $service = new ChunkingService();
+        $service = new ChunkingService;
 
         $chunks = $service->chunk([
             [
@@ -29,7 +29,7 @@ class ChunkingServiceTest extends TestCase
 
     public function test_chunks_have_overlap(): void
     {
-        $service = new ChunkingService();
+        $service = new ChunkingService;
 
         $chunks = $service->chunk(
             [
@@ -62,7 +62,7 @@ class ChunkingServiceTest extends TestCase
 
     public function test_page_numbers_are_preserved(): void
     {
-        $service = new ChunkingService();
+        $service = new ChunkingService;
 
         $chunks = $service->chunk([
             [
@@ -88,7 +88,7 @@ class ChunkingServiceTest extends TestCase
 
     public function test_empty_pages_are_ignored(): void
     {
-        $service = new ChunkingService();
+        $service = new ChunkingService;
 
         $chunks = $service->chunk([
             [
@@ -106,7 +106,7 @@ class ChunkingServiceTest extends TestCase
             InvalidArgumentException::class
         );
 
-        (new ChunkingService())->chunk(
+        (new ChunkingService)->chunk(
             [],
             100,
             100

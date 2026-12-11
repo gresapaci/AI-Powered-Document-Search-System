@@ -32,8 +32,8 @@ class RegressionEvaluationService
         foreach ($rules as $metric => $rule) {
 
             if (
-                !array_key_exists($metric, $baseline)
-                || !array_key_exists($metric, $current)
+                ! array_key_exists($metric, $baseline)
+                || ! array_key_exists($metric, $current)
             ) {
 
                 throw new InvalidArgumentException(
@@ -52,7 +52,7 @@ class RegressionEvaluationService
                 || $currentValue === null
             ) {
 
-                if (!$nullable) {
+                if (! $nullable) {
 
                     throw new InvalidArgumentException(
                         "Metric cannot be null: {$metric}"
@@ -96,8 +96,7 @@ class RegressionEvaluationService
 
                     'status' => 'FAIL',
 
-                    'reason' =>
-                        'Metric availability changed.',
+                    'reason' => 'Metric availability changed.',
                 ];
 
                 $failed++;
@@ -106,8 +105,8 @@ class RegressionEvaluationService
             }
 
             if (
-                !is_numeric($baselineValue)
-                || !is_numeric($currentValue)
+                ! is_numeric($baselineValue)
+                || ! is_numeric($currentValue)
             ) {
 
                 throw new InvalidArgumentException(
@@ -120,8 +119,8 @@ class RegressionEvaluationService
             $currentValue = (float) $currentValue;
 
             if (
-                !is_finite($baselineValue)
-                || !is_finite($currentValue)
+                ! is_finite($baselineValue)
+                || ! is_finite($currentValue)
             ) {
 
                 throw new InvalidArgumentException(
@@ -136,12 +135,12 @@ class RegressionEvaluationService
             );
 
             if (
-                !in_array(
+                ! in_array(
                     $direction,
                     ['higher', 'lower'],
                     true
                 )
-                || !is_finite($tolerance)
+                || ! is_finite($tolerance)
                 || $tolerance < 0
             ) {
 
@@ -191,8 +190,7 @@ class RegressionEvaluationService
 
                 'direction' => $direction,
 
-                'status' =>
-                    $isPassed ? 'PASS' : 'FAIL',
+                'status' => $isPassed ? 'PASS' : 'FAIL',
             ];
 
             if ($isPassed) {
@@ -207,8 +205,7 @@ class RegressionEvaluationService
 
         return [
 
-            'passed' =>
-                $failed === 0 && $passed > 0,
+            'passed' => $failed === 0 && $passed > 0,
 
             'metrics_count' => count($metrics),
 
@@ -228,7 +225,7 @@ class RegressionEvaluationService
         string $type
     ): void {
 
-        if (!in_array($type, ['retrieval', 'answers'], true)) {
+        if (! in_array($type, ['retrieval', 'answers'], true)) {
 
             throw new InvalidArgumentException(
                 'Invalid report type.'
@@ -258,8 +255,8 @@ class RegressionEvaluationService
         foreach ($requiredFields as $field) {
 
             if (
-                !isset($baseline[$field])
-                || !isset($current[$field])
+                ! isset($baseline[$field])
+                || ! isset($current[$field])
                 || $baseline[$field] === ''
                 || $current[$field] === ''
             ) {
@@ -280,10 +277,10 @@ class RegressionEvaluationService
         }
 
         if (
-            !isset($baseline['summary'])
-            || !isset($current['summary'])
-            || !is_array($baseline['summary'])
-            || !is_array($current['summary'])
+            ! isset($baseline['summary'])
+            || ! isset($current['summary'])
+            || ! is_array($baseline['summary'])
+            || ! is_array($current['summary'])
         ) {
 
             throw new InvalidArgumentException(
@@ -298,7 +295,7 @@ class RegressionEvaluationService
             $current['summary']['questions_count'] ?? null;
 
         if (
-            !is_int($baselineCount)
+            ! is_int($baselineCount)
             || $baselineCount < 1
             || $baselineCount !== $currentCount
         ) {
@@ -337,9 +334,9 @@ class RegressionEvaluationService
     ): array {
 
         if (
-            !is_finite($baseline)
-            || !is_finite($current)
-            || !is_finite($relativeTolerance)
+            ! is_finite($baseline)
+            || ! is_finite($current)
+            || ! is_finite($relativeTolerance)
             || $baseline <= 0
             || $current < 0
             || $relativeTolerance < 0
@@ -361,9 +358,7 @@ class RegressionEvaluationService
 
             'relative_change' => round($change, 6),
 
-            'status' =>
-
-                $change > $relativeTolerance
+            'status' => $change > $relativeTolerance
                     + self::EPSILON
 
                     ? 'WARNING'

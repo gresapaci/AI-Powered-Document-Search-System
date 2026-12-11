@@ -7,9 +7,9 @@ use InvalidArgumentException;
 class ChunkingService
 {
     public function chunk(
-         array $pages,
-    int $chunkSize = 80,
-    int $overlap = 15
+        array $pages,
+        int $chunkSize = 80,
+        int $overlap = 15
     ): array {
 
         if (
@@ -41,7 +41,7 @@ class ChunkingService
                 PREG_SPLIT_NO_EMPTY
             );
 
-            if (!$words) {
+            if (! $words) {
                 continue;
             }
 
@@ -62,16 +62,13 @@ class ChunkingService
                 $chunks[] = [
                     'chunk_index' => $chunkIndex++,
 
-                    'page_number' =>
-                        $page['page_number'],
+                    'page_number' => $page['page_number'],
 
                     'content' => $content,
 
-                    'word_count' =>
-                        count($chunkWords),
+                    'word_count' => count($chunkWords),
 
-                    'content_hash' =>
-                        hash('sha256', $content),
+                    'content_hash' => hash('sha256', $content),
                 ];
 
                 if (

@@ -15,12 +15,11 @@ use Tests\TestCase;
 class RagServiceTest extends TestCase
 {
     private function allowSearch(): void
-{
-    Gate::before(
-        fn (User $user, string $ability) =>
-            $ability === 'search' ? true : null
-    );
-}
+    {
+        Gate::before(
+            fn (User $user, string $ability) => $ability === 'search' ? true : null
+        );
+    }
 
     private function user(): User
     {
@@ -46,8 +45,7 @@ class RagServiceTest extends TestCase
                 'page_number' => 5,
                 'chunk_index' => 0,
 
-                'content' =>
-                    'The research includes approximately 30 to 40 students.',
+                'content' => 'The research includes approximately 30 to 40 students.',
 
                 'author' => 'Test Author',
                 'document_date' => '2026-01-01',
@@ -215,8 +213,7 @@ class RagServiceTest extends TestCase
                 return true;
             })
             ->andReturn([
-                'answer' =>
-                    'Approximately 30 to 40 students. [1]',
+                'answer' => 'Approximately 30 to 40 students. [1]',
 
                 'model' => 'qwen2.5:3b',
 
@@ -294,8 +291,7 @@ class RagServiceTest extends TestCase
             ->shouldReceive('generate')
             ->once()
             ->andReturn([
-                'answer' =>
-                    'Approximately 30 to 40 students. [99]',
+                'answer' => 'Approximately 30 to 40 students. [99]',
 
                 'model' => 'qwen2.5:3b',
 
@@ -322,41 +318,40 @@ class RagServiceTest extends TestCase
     }
 
     public function test_unauthorized_user_cannot_generate_answer(): void
-{
-    Gate::before(
-        fn (User $user, string $ability) =>
-            $ability === 'search' ? false : null
-    );
+    {
+        Gate::before(
+            fn (User $user, string $ability) => $ability === 'search' ? false : null
+        );
 
-    $hybridSearch = Mockery::mock(
-        HybridSearchService::class
-    );
+        $hybridSearch = Mockery::mock(
+            HybridSearchService::class
+        );
 
-    $hybridSearch
-        ->shouldNotReceive('search');
+        $hybridSearch
+            ->shouldNotReceive('search');
 
-    $chatService = Mockery::mock(
-        OllamaChatService::class
-    );
+        $chatService = Mockery::mock(
+            OllamaChatService::class
+        );
 
-    $chatService
-        ->shouldNotReceive('generate');
-
-    $service = new RagService(
-        $hybridSearch,
         $chatService
-    );
+            ->shouldNotReceive('generate');
 
-    $this->expectException(
-        AuthorizationException::class
-    );
+        $service = new RagService(
+            $hybridSearch,
+            $chatService
+        );
 
-    $service->ask(
-        $this->user(),
-        $this->organization(),
-        'Private document question'
-    );
-}
+        $this->expectException(
+            AuthorizationException::class
+        );
+
+        $service->ask(
+            $this->user(),
+            $this->organization(),
+            'Private document question'
+        );
+    }
 
     public function test_filters_are_forwarded_to_retrieval(): void
     {

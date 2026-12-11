@@ -27,7 +27,7 @@ class EvaluateRegression extends Command
 
         $type = (string) $this->option('type');
 
-        if (!in_array($type, ['retrieval', 'answers'], true)) {
+        if (! in_array($type, ['retrieval', 'answers'], true)) {
 
             $this->error(
                 'Type must be retrieval or answers.'
@@ -121,20 +121,20 @@ class EvaluateRegression extends Command
                 'DocuMind AI - Regression Evaluation'
             );
 
-            $this->line('Type: ' . $type);
+            $this->line('Type: '.$type);
 
             $this->line(
-                'Top K: ' . $baseline['top_k']
+                'Top K: '.$baseline['top_k']
             );
 
             $this->line(
                 'Baseline: '
-                . basename($baselinePath)
+                .basename($baselinePath)
             );
 
             $this->line(
                 'Current: '
-                . basename($currentPath)
+                .basename($currentPath)
             );
 
             $this->newLine();
@@ -142,8 +142,7 @@ class EvaluateRegression extends Command
             $rows = [];
 
             foreach (
-                $result['metrics']
-                as $name => $metric
+                $result['metrics'] as $name => $metric
             ) {
 
                 $isCount = in_array(
@@ -194,7 +193,7 @@ class EvaluateRegression extends Command
                 $rows
             );
 
-            if (!empty($latency)) {
+            if (! empty($latency)) {
 
                 $this->newLine();
 
@@ -215,12 +214,12 @@ class EvaluateRegression extends Command
                         number_format(
                             $metric['baseline_ms'],
                             2
-                        ) . ' ms',
+                        ).' ms',
 
                         number_format(
                             $metric['current_ms'],
                             2
-                        ) . ' ms',
+                        ).' ms',
 
                         sprintf(
                             '%+.2f%%',
@@ -254,52 +253,44 @@ class EvaluateRegression extends Command
 
             $this->line(
                 'Passed metrics: '
-                . $result['passed_count']
+                .$result['passed_count']
             );
 
             $this->line(
                 'Failed metrics: '
-                . $result['failed_count']
+                .$result['failed_count']
             );
 
             $this->line(
                 'Skipped metrics: '
-                . $result['skipped_count']
+                .$result['skipped_count']
             );
 
             $report = [
 
-                'created_at' =>
-                    now()->toIso8601String(),
+                'created_at' => now()->toIso8601String(),
 
                 'type' => $type,
 
-                'organization_id' =>
-                    $baseline['organization_id'],
+                'organization_id' => $baseline['organization_id'],
 
-                'dataset_hash' =>
-                    $baseline['dataset_hash'],
+                'dataset_hash' => $baseline['dataset_hash'],
 
-                'top_k' =>
-                    $baseline['top_k'],
+                'top_k' => $baseline['top_k'],
 
-                'baseline_report' =>
-                    basename($baselinePath),
+                'baseline_report' => basename($baselinePath),
 
-                'baseline_report_hash' =>
-                    hash_file(
-                        'sha256',
-                        $baselinePath
-                    ),
+                'baseline_report_hash' => hash_file(
+                    'sha256',
+                    $baselinePath
+                ),
 
-                'current_report' =>
-                    basename($currentPath),
+                'current_report' => basename($currentPath),
 
-                'current_report_hash' =>
-                    hash_file(
-                        'sha256',
-                        $currentPath
-                    ),
+                'current_report_hash' => hash_file(
+                    'sha256',
+                    $currentPath
+                ),
 
                 'rules' => $rules,
 
@@ -312,17 +303,17 @@ class EvaluateRegression extends Command
 
                 'evaluation/'
 
-                . $baseline['organization_id']
+                .$baseline['organization_id']
 
-                . '/regression/'
+                .'/regression/'
 
-                . now()->format('Y-m-d_H-i-s-u')
+                .now()->format('Y-m-d_H-i-s-u')
 
-                . '_'
+                .'_'
 
-                . $type
+                .$type
 
-                . '.json';
+                .'.json';
 
             $saved = Storage::disk('local')->put(
 
@@ -340,7 +331,7 @@ class EvaluateRegression extends Command
                 )
             );
 
-            if (!$saved) {
+            if (! $saved) {
 
                 throw new RuntimeException(
                     'Unable to save regression report.'
@@ -351,12 +342,12 @@ class EvaluateRegression extends Command
 
                 'Report saved: '
 
-                . Storage::disk('local')->path(
+                .Storage::disk('local')->path(
                     $filename
                 )
             );
 
-            if (!$result['passed']) {
+            if (! $result['passed']) {
 
                 $this->error(
                     'REGRESSION CHECK: FAILED'
@@ -385,10 +376,10 @@ class EvaluateRegression extends Command
         string $path
     ): array {
 
-        if (!is_file($path)) {
+        if (! is_file($path)) {
 
             throw new RuntimeException(
-                'Report not found: ' . $path
+                'Report not found: '.$path
             );
         }
 
@@ -403,7 +394,7 @@ class EvaluateRegression extends Command
             JSON_THROW_ON_ERROR
         );
 
-        if (!is_array($report)) {
+        if (! is_array($report)) {
 
             throw new RuntimeException(
                 'Invalid report format.'
@@ -431,7 +422,7 @@ class EvaluateRegression extends Command
         return number_format(
             $value * 100,
             2
-        ) . '%';
+        ).'%';
     }
 
     private function formatDelta(

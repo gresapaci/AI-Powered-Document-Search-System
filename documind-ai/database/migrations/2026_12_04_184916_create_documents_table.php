@@ -43,7 +43,7 @@ return new class extends Migration
                 'pending',
                 'processing',
                 'ready',
-                'failed'
+                'failed',
             ])->default('pending');
 
             $table->text('error_message')->nullable();

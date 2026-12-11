@@ -42,7 +42,7 @@ class Document extends Model
 
     protected function casts(): array
     {
-        
+
         return [
             'chunk_count' => 'integer',
             'embedding_tokens' => 'integer',
@@ -68,8 +68,9 @@ class Document extends Model
             'uploaded_by'
         );
     }
+
     public function chunks()
-{
-    return $this->hasMany(DocumentChunk::class);
-}
+    {
+        return $this->hasMany(DocumentChunk::class);
+    }
 }

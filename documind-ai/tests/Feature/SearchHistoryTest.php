@@ -176,7 +176,7 @@ class SearchHistoryTest extends TestCase
         $this->actingAs($user)
             ->getJson(
                 $this->historyUrl($organization)
-                . '?search=METHODOLOGY'
+                .'?search=METHODOLOGY'
             )
             ->assertOk()
             ->assertJsonPath('history.total', 1)
@@ -208,7 +208,7 @@ class SearchHistoryTest extends TestCase
         $this->actingAs($user)
             ->getJson(
                 $this->historyUrl($organization)
-                . '?date_from=2026-12-05&date_to=2026-12-11'
+                .'?date_from=2026-12-05&date_to=2026-12-11'
             )
             ->assertOk()
             ->assertJsonPath('history.total', 1)
@@ -227,7 +227,7 @@ class SearchHistoryTest extends TestCase
         $this->actingAs($user)
             ->getJson(
                 $this->historyUrl($organization)
-                . '?date_from=2026-12-11&date_to=2026-12-01'
+                .'?date_from=2026-12-11&date_to=2026-12-01'
             )
             ->assertUnprocessable()
             ->assertJsonValidationErrors('date_to');
@@ -258,7 +258,7 @@ class SearchHistoryTest extends TestCase
 
         $this->actingAs($user)
             ->getJson(
-                $this->historyUrl($organization) . '?page=2'
+                $this->historyUrl($organization).'?page=2'
             )
             ->assertOk()
             ->assertJsonCount(5, 'history.data')

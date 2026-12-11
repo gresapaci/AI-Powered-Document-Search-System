@@ -80,14 +80,14 @@ class VectorSearchBenchmark extends Command
         $this->info('DocuMind AI – Vector Benchmark');
 
         $this->line(
-            'Organization: ' . $organization->name
+            'Organization: '.$organization->name
         );
 
-        $this->line('Top K: ' . $topK);
+        $this->line('Top K: '.$topK);
 
-        $this->line('Runs: ' . $runs);
+        $this->line('Runs: '.$runs);
 
-        $this->line('ef_search: ' . $efSearch);
+        $this->line('ef_search: '.$efSearch);
 
         $this->newLine();
 
@@ -183,12 +183,12 @@ class VectorSearchBenchmark extends Command
                 number_format(
                     $times['hnsw'],
                     2
-                ) . ' ms',
+                ).' ms',
 
                 number_format(
                     $times['exact'],
                     2
-                ) . ' ms',
+                ).' ms',
 
                 count($hnswIds),
 
@@ -198,7 +198,7 @@ class VectorSearchBenchmark extends Command
                     ? number_format(
                         $recall * 100,
                         1
-                    ) . '%'
+                    ).'%'
                     : 'N/A',
             ];
         }
@@ -221,33 +221,33 @@ class VectorSearchBenchmark extends Command
 
         $this->info(
             'Average HNSW: '
-            . number_format(
+            .number_format(
                 array_sum($hnswTimes) / $runs,
                 2
             )
-            . ' ms'
+            .' ms'
         );
 
         $this->info(
             'Average Exact: '
-            . number_format(
+            .number_format(
                 array_sum($exactTimes) / $runs,
                 2
             )
-            . ' ms'
+            .' ms'
         );
 
-        if (!empty($recalls)) {
+        if (! empty($recalls)) {
 
             $this->info(
                 'Average Recall: '
-                . number_format(
+                .number_format(
                     array_sum($recalls)
                     / count($recalls)
                     * 100,
                     2
                 )
-                . '%'
+                .'%'
             );
 
         } else {

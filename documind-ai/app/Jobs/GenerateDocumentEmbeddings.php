@@ -30,7 +30,7 @@ class GenerateDocumentEmbeddings implements ShouldQueue
     {
         return [
             (new WithoutOverlapping(
-                'embedding-' . $this->documentId
+                'embedding-'.$this->documentId
             ))
                 ->dontRelease()
                 ->expireAfter(660),
@@ -45,7 +45,7 @@ class GenerateDocumentEmbeddings implements ShouldQueue
         $document = Document::find($this->documentId);
 
         if (
-            !$document ||
+            ! $document ||
             $document->status !== 'ready' ||
             $document->embedding_status === 'ready'
         ) {
@@ -80,15 +80,14 @@ class GenerateDocumentEmbeddings implements ShouldQueue
             min(
                 32,
                 config(
-                    'services.openai.embedding_batch_size' ,
+                    'services.openai.embedding_batch_size',
                     4
                 )
             )
         );
 
         foreach (
-            array_chunk($chunks, $batchSize)
-            as $batch
+            array_chunk($chunks, $batchSize) as $batch
         ) {
 
             $texts = array_column(
@@ -105,24 +104,19 @@ class GenerateDocumentEmbeddings implements ShouldQueue
             foreach ($batch as $index => $chunk) {
 
                 $rows[] = [
-                    'organization_id' =>
-                        $document->organization_id,
+                    'organization_id' => $document->organization_id,
 
                     'document_id' => $document->id,
 
-                    'chunk_index' =>
-                        $chunk['chunk_index'],
+                    'chunk_index' => $chunk['chunk_index'],
 
-                    'page_number' =>
-                        $chunk['page_number'],
+                    'page_number' => $chunk['page_number'],
 
                     'content' => $chunk['content'],
 
-                    'word_count' =>
-                        $chunk['word_count'],
+                    'word_count' => $chunk['word_count'],
 
-                    'content_hash' =>
-                        $chunk['content_hash'],
+                    'content_hash' => $chunk['content_hash'],
 
                     'embedding_model' => $model,
 
@@ -151,15 +145,14 @@ class GenerateDocumentEmbeddings implements ShouldQueue
                     ->lockForUpdate()
                     ->first();
 
-                if (!$currentDocument) {
+                if (! $currentDocument) {
                     return;
                 }
 
                 $currentDocument->chunks()->delete();
 
                 foreach (
-                    array_chunk($rows, 50)
-                    as $batch
+                    array_chunk($rows, 50) as $batch
                 ) {
                     DB::table('document_chunks')
                         ->insert($batch);
@@ -189,8 +182,7 @@ class GenerateDocumentEmbeddings implements ShouldQueue
             ->update([
                 'embedding_status' => 'failed',
 
-                'embedding_error' =>
-                    'Embedding generation failed.',
+                'embedding_error' => 'Embedding generation failed.',
             ]);
 
         report($exception);

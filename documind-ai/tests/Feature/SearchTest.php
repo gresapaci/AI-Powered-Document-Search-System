@@ -13,67 +13,65 @@ class SearchTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_invalid_date_range_is_rejected(): void
+    {
+        $user = User::factory()->create();
 
-public function test_invalid_date_range_is_rejected(): void
-{
-    $user = \App\Models\User::factory()->create();
-
-    $organization = \App\Models\Organization::create([
-        'name' => 'Test Organization',
-    ]);
-
-    $organization->users()->attach(
-        $user->id,
-        ['role' => 'owner']
-    );
-
-    $this->actingAs($user)
-        ->postJson(
-            "/organizations/{$organization->id}/ask",
-            [
-                'query' => 'Company policy',
-                'top_k' => 3,
-                'filters' => [
-                    'date_from' => '2026-12-31',
-                    'date_to' => '2026-01-01',
-                ],
-            ]
-        )
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors([
-            'filters.date_to',
+        $organization = Organization::create([
+            'name' => 'Test Organization',
         ]);
-}
 
-public function test_invalid_date_format_is_rejected(): void
-{
-    $user = \App\Models\User::factory()->create();
+        $organization->users()->attach(
+            $user->id,
+            ['role' => 'owner']
+        );
 
-    $organization = \App\Models\Organization::create([
-        'name' => 'Test Organization',
-    ]);
+        $this->actingAs($user)
+            ->postJson(
+                "/organizations/{$organization->id}/ask",
+                [
+                    'query' => 'Company policy',
+                    'top_k' => 3,
+                    'filters' => [
+                        'date_from' => '2026-12-31',
+                        'date_to' => '2026-01-01',
+                    ],
+                ]
+            )
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'filters.date_to',
+            ]);
+    }
 
-    $organization->users()->attach(
-        $user->id,
-        ['role' => 'owner']
-    );
+    public function test_invalid_date_format_is_rejected(): void
+    {
+        $user = User::factory()->create();
 
-    $this->actingAs($user)
-        ->postJson(
-            "/organizations/{$organization->id}/ask",
-            [
-                'query' => 'Company policy',
-                'filters' => [
-                    'date_from' => 'invalid-date',
-                ],
-            ]
-        )
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors([
-            'filters.date_from',
+        $organization = Organization::create([
+            'name' => 'Test Organization',
         ]);
-}
 
+        $organization->users()->attach(
+            $user->id,
+            ['role' => 'owner']
+        );
+
+        $this->actingAs($user)
+            ->postJson(
+                "/organizations/{$organization->id}/ask",
+                [
+                    'query' => 'Company policy',
+                    'filters' => [
+                        'date_from' => 'invalid-date',
+                    ],
+                ]
+            )
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'filters.date_from',
+            ]);
+    }
 
     private function workspace(
         User $user,

@@ -135,10 +135,11 @@ const loadDocuments = async () => {
 
     } catch (err) {
 
-        console.error(
-            'Unable to load filter options:',
-            err
-        );
+        if (import.meta.env.DEV) {
+    console.error(
+        'Unable to load filter options.'
+    );
+}
 
         filterError.value =
             'Unable to load document filter options.';
@@ -343,14 +344,15 @@ const askAI = async () => {
 
         } else {
 
-            console.error(
-                'AI streaming failed:',
-                err
-            );
+    if (import.meta.env.DEV) {
+        console.error(
+            'AI streaming failed.'
+        );
+    }
 
-            error.value = err.message
-                || 'Unable to generate an answer.';
-        }
+    error.value =
+        'Unable to generate an answer. Please try again.';
+}
 
     } finally {
 

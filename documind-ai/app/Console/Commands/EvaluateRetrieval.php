@@ -4,9 +4,9 @@ namespace App\Console\Commands;
 
 use App\Models\Organization;
 use App\Models\User;
-use App\Services\VectorSearchService;
 use App\Services\HybridSearchService;
 use App\Services\RetrievalMetricsService;
+use App\Services\VectorSearchService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -49,7 +49,7 @@ class EvaluateRetrieval extends Command
 
         $mode = $this->option('mode');
 
-        if (!in_array(
+        if (! in_array(
             $mode,
             ['semantic', 'hybrid'],
             true
@@ -69,7 +69,7 @@ class EvaluateRetrieval extends Command
             $this->option('dataset')
         );
 
-        if (!is_file($path)) {
+        if (! is_file($path)) {
 
             $this->error(
                 'Evaluation dataset not found.'
@@ -177,8 +177,7 @@ class EvaluateRetrieval extends Command
         if ($validator->fails()) {
 
             foreach (
-                $validator->errors()->all()
-                as $error
+                $validator->errors()->all() as $error
             ) {
 
                 $this->error($error);
@@ -210,8 +209,8 @@ class EvaluateRetrieval extends Command
             $filters = $case['filters'] ?? [];
 
             if (
-                !empty($filters['date_from'])
-                && !empty($filters['date_to'])
+                ! empty($filters['date_from'])
+                && ! empty($filters['date_to'])
                 && $filters['date_from'] > $filters['date_to']
             ) {
 
@@ -223,8 +222,8 @@ class EvaluateRetrieval extends Command
             }
 
             if (
-                !empty($filters['document_id'])
-                && !$documents->has($filters['document_id'])
+                ! empty($filters['document_id'])
+                && ! $documents->has($filters['document_id'])
             ) {
 
                 $this->error(
@@ -235,8 +234,7 @@ class EvaluateRetrieval extends Command
             }
 
             foreach (
-                $case['relevant_sources']
-                as $source
+                $case['relevant_sources'] as $source
             ) {
 
                 $document = $documents->get(
@@ -244,7 +242,7 @@ class EvaluateRetrieval extends Command
                 );
 
                 if (
-                    !$document
+                    ! $document
                     || $source['page_number']
                         > $document->page_count
                 ) {
@@ -257,7 +255,7 @@ class EvaluateRetrieval extends Command
                 }
 
                 if (
-                    !empty($filters['document_id'])
+                    ! empty($filters['document_id'])
                     && $document->id != $filters['document_id']
                 ) {
 
@@ -274,17 +272,17 @@ class EvaluateRetrieval extends Command
 
                 if (
                     (
-                        !empty($filters['date_from'])
+                        ! empty($filters['date_from'])
                         && (
-                            !$date
+                            ! $date
                             || $date < $filters['date_from']
                         )
                     )
                     ||
                     (
-                        !empty($filters['date_to'])
+                        ! empty($filters['date_to'])
                         && (
-                            !$date
+                            ! $date
                             || $date > $filters['date_to']
                         )
                     )
@@ -298,7 +296,7 @@ class EvaluateRetrieval extends Command
                 }
 
                 if (
-                    !empty($filters['author'])
+                    ! empty($filters['author'])
                     && mb_strtolower($document->author ?? '')
                         !== mb_strtolower(trim($filters['author']))
                 ) {
@@ -321,15 +319,15 @@ class EvaluateRetrieval extends Command
         );
 
         $this->line(
-            'Organization: ' . $organization->name
+            'Organization: '.$organization->name
         );
 
-        $this->line('Mode: ' . $mode);
+        $this->line('Mode: '.$mode);
 
-        $this->line('Top K: ' . $topK);
+        $this->line('Top K: '.$topK);
 
         $this->line(
-            'Questions: ' . count($dataset)
+            'Questions: '.count($dataset)
         );
 
         $this->newLine();
@@ -343,7 +341,7 @@ class EvaluateRetrieval extends Command
         foreach ($dataset as $case) {
 
             $this->line(
-                'Evaluating: ' . $case['id']
+                'Evaluating: '.$case['id']
             );
 
             $startedAt = hrtime(true);
@@ -392,29 +390,22 @@ class EvaluateRetrieval extends Command
 
                 'question' => $case['question'],
 
-                'category' =>
-                    $case['category'] ?? 'general',
+                'category' => $case['category'] ?? 'general',
 
-                'filters' =>
-                    $case['filters'] ?? [],
+                'filters' => $case['filters'] ?? [],
 
-                'expected_sources' =>
-                    $case['relevant_sources'],
+                'expected_sources' => $case['relevant_sources'],
 
                 'retrieved_sources' => array_map(
                     fn ($source) => [
 
-                        'chunk_id' =>
-                            $source['chunk_id'],
+                        'chunk_id' => $source['chunk_id'],
 
-                        'document_id' =>
-                            $source['document_id'],
+                        'document_id' => $source['document_id'],
 
-                        'title' =>
-                            $source['title'],
+                        'title' => $source['title'],
 
-                        'page_number' =>
-                            $source['page_number'],
+                        'page_number' => $source['page_number'],
                     ],
                     $results
                 ),
@@ -431,12 +422,12 @@ class EvaluateRetrieval extends Command
                 number_format(
                     $evaluation['precision'] * 100,
                     1
-                ) . '%',
+                ).'%',
 
                 number_format(
                     $evaluation['recall'] * 100,
                     1
-                ) . '%',
+                ).'%',
 
                 number_format(
                     $evaluation['reciprocal_rank'],
@@ -446,7 +437,7 @@ class EvaluateRetrieval extends Command
                 number_format(
                     $evaluation['latency_ms'],
                     2
-                ) . ' ms',
+                ).' ms',
             ];
         }
 
@@ -491,25 +482,25 @@ class EvaluateRetrieval extends Command
 
         $this->info(
             'Mean Precision: '
-            . number_format(
+            .number_format(
                 $summary['mean_precision'] * 100,
                 2
             )
-            . '%'
+            .'%'
         );
 
         $this->info(
             'Mean Recall: '
-            . number_format(
+            .number_format(
                 $summary['mean_recall'] * 100,
                 2
             )
-            . '%'
+            .'%'
         );
 
         $this->info(
             'MRR: '
-            . number_format(
+            .number_format(
                 $summary['mrr'],
                 4
             )
@@ -517,38 +508,38 @@ class EvaluateRetrieval extends Command
 
         $this->info(
             'Mean F1: '
-            . number_format(
+            .number_format(
                 $summary['mean_f1'] * 100,
                 2
             )
-            . '%'
+            .'%'
         );
 
         $this->info(
             'Hit Rate: '
-            . number_format(
+            .number_format(
                 $summary['hit_rate'] * 100,
                 2
             )
-            . '%'
+            .'%'
         );
 
         $this->info(
             'Average Latency: '
-            . number_format(
+            .number_format(
                 $summary['average_latency_ms'],
                 2
             )
-            . ' ms'
+            .' ms'
         );
 
         $this->info(
             'P95 Latency: '
-            . number_format(
+            .number_format(
                 $summary['p95_latency_ms'],
                 2
             )
-            . ' ms'
+            .' ms'
         );
 
         $report = [
@@ -577,15 +568,15 @@ class EvaluateRetrieval extends Command
 
         $filename = 'evaluation/'
 
-            . $organization->id . '/'
+            .$organization->id.'/'
 
-            . now()->format('Y-m-d_H-i-s-u')
+            .now()->format('Y-m-d_H-i-s-u')
 
-            . '_' . $mode
+            .'_'.$mode
 
-            . '_top' . $topK
+            .'_top'.$topK
 
-            . '.json';
+            .'.json';
 
         $saved = Storage::disk('local')->put(
             $filename,
@@ -597,7 +588,7 @@ class EvaluateRetrieval extends Command
             )
         );
 
-        if (!$saved) {
+        if (! $saved) {
 
             $this->error(
                 'Unable to save evaluation report.'
@@ -610,7 +601,7 @@ class EvaluateRetrieval extends Command
 
         $this->info(
             'Report saved: '
-            . Storage::disk('local')->path($filename)
+            .Storage::disk('local')->path($filename)
         );
 
         return self::SUCCESS;

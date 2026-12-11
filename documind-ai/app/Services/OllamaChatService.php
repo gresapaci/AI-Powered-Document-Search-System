@@ -13,7 +13,7 @@ class OllamaChatService
         return rtrim(
             config('services.ollama.base_url'),
             '/'
-        ) . '/api/chat';
+        ).'/api/chat';
     }
 
     private function payload(
@@ -70,11 +70,9 @@ class OllamaChatService
             'model' => $response['model']
                 ?? config('services.ollama.chat_model'),
 
-            'input_tokens' =>
-                $response['prompt_eval_count'] ?? 0,
+            'input_tokens' => $response['prompt_eval_count'] ?? 0,
 
-            'output_tokens' =>
-                $response['eval_count'] ?? 0,
+            'output_tokens' => $response['eval_count'] ?? 0,
         ];
     }
 
@@ -105,7 +103,7 @@ class OllamaChatService
 
         try {
 
-            while (!$body->eof()) {
+            while (! $body->eof()) {
 
                 if (connection_aborted()) {
                     return;
@@ -151,7 +149,7 @@ class OllamaChatService
                         JSON_THROW_ON_ERROR
                     );
 
-                    if (!empty($data['error'])) {
+                    if (! empty($data['error'])) {
                         throw new RuntimeException(
                             $data['error']
                         );
@@ -174,7 +172,7 @@ class OllamaChatService
                     JSON_THROW_ON_ERROR
                 );
 
-                if (!empty($data['error'])) {
+                if (! empty($data['error'])) {
                     throw new RuntimeException(
                         $data['error']
                     );

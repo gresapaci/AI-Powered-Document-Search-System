@@ -35,7 +35,7 @@ class ReciprocalRankFusion
 
                 $rank = $index + 1;
 
-                if (!isset($merged[$id])) {
+                if (! isset($merged[$id])) {
 
                     $merged[$id] = array_merge(
                         $item,

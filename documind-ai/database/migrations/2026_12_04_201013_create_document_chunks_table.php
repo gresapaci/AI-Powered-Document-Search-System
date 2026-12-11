@@ -38,12 +38,12 @@ return new class extends Migration
 
             $table->unique([
                 'document_id',
-                'chunk_index'
+                'chunk_index',
             ]);
 
             $table->index([
                 'organization_id',
-                'document_id'
+                'document_id',
             ]);
         });
 

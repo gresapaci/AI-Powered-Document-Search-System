@@ -14,13 +14,12 @@ use Illuminate\Notifications\Notifiable;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-
-public function organizations()
-{
-    return $this->belongsToMany(Organization::class)
-        ->withPivot('role')
-        ->withTimestamps();
-}
+    public function organizations()
+    {
+        return $this->belongsToMany(Organization::class)
+            ->withPivot('role')
+            ->withTimestamps();
+    }
 
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;

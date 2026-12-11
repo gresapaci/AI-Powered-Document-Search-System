@@ -20,7 +20,7 @@ class RetrievalMetricsServiceTest extends TestCase
 
     public function test_perfect_retrieval(): void
     {
-        $service = new RetrievalMetricsService();
+        $service = new RetrievalMetricsService;
 
         $sources = [
             $this->source(1),
@@ -61,7 +61,7 @@ class RetrievalMetricsServiceTest extends TestCase
 
     public function test_partial_retrieval(): void
     {
-        $service = new RetrievalMetricsService();
+        $service = new RetrievalMetricsService;
 
         $expected = [
             $this->source(1),
@@ -104,7 +104,7 @@ class RetrievalMetricsServiceTest extends TestCase
 
     public function test_no_matching_sources(): void
     {
-        $service = new RetrievalMetricsService();
+        $service = new RetrievalMetricsService;
 
         $result = $service->evaluate(
             [$this->source(2)],
@@ -134,7 +134,7 @@ class RetrievalMetricsServiceTest extends TestCase
 
     public function test_reciprocal_rank_is_correct(): void
     {
-        $service = new RetrievalMetricsService();
+        $service = new RetrievalMetricsService;
 
         $result = $service->evaluate(
             [
@@ -160,7 +160,7 @@ class RetrievalMetricsServiceTest extends TestCase
 
     public function test_duplicate_pages_are_not_counted_twice(): void
     {
-        $service = new RetrievalMetricsService();
+        $service = new RetrievalMetricsService;
 
         $result = $service->evaluate(
             [
@@ -195,7 +195,7 @@ class RetrievalMetricsServiceTest extends TestCase
 
     public function test_results_outside_top_k_are_excluded(): void
     {
-        $service = new RetrievalMetricsService();
+        $service = new RetrievalMetricsService;
 
         $result = $service->evaluate(
             [
@@ -221,7 +221,7 @@ class RetrievalMetricsServiceTest extends TestCase
 
     public function test_empty_expected_sources_have_no_recall(): void
     {
-        $service = new RetrievalMetricsService();
+        $service = new RetrievalMetricsService;
 
         $result = $service->evaluate(
             [$this->source(1)],
@@ -240,7 +240,7 @@ class RetrievalMetricsServiceTest extends TestCase
 
     public function test_aggregate_metrics_are_correct(): void
     {
-        $service = new RetrievalMetricsService();
+        $service = new RetrievalMetricsService;
 
         $first = $service->evaluate(
             [

@@ -9,7 +9,7 @@ class PdfExtractionService
 {
     public function extract(string $filePath): array
     {
-        $parser = new Parser();
+        $parser = new Parser;
 
         $pdf = $parser->parseFile($filePath);
 

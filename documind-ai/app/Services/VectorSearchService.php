@@ -64,7 +64,7 @@ class VectorSearchService
         Gate::forUser($user)
             ->authorize('search', $organization);
 
-        if (!in_array(
+        if (! in_array(
             $mode,
             ['hnsw', 'exact'],
             true
@@ -84,7 +84,7 @@ class VectorSearchService
 
         if (
             count($embedding) !== $dimensions
-            || !array_is_list($embedding)
+            || ! array_is_list($embedding)
         ) {
 
             throw new InvalidArgumentException(
@@ -97,8 +97,8 @@ class VectorSearchService
         foreach ($embedding as $value) {
 
             if (
-                !is_numeric($value)
-                || !is_finite((float) $value)
+                ! is_numeric($value)
+                || ! is_finite((float) $value)
             ) {
 
                 throw new InvalidArgumentException(
@@ -111,7 +111,7 @@ class VectorSearchService
             }
         }
 
-        if (!$hasNonZeroValue) {
+        if (! $hasNonZeroValue) {
 
             throw new InvalidArgumentException(
                 'Cosine search requires a non-zero vector.'
@@ -215,23 +215,19 @@ class VectorSearchService
 
                         'chunk_id' => $row->chunk_id,
 
-                        'document_id' =>
-                            $row->document_id,
+                        'document_id' => $row->document_id,
 
                         'title' => $row->title,
 
-                        'page_number' =>
-                            $row->page_number,
+                        'page_number' => $row->page_number,
 
-                        'chunk_index' =>
-                            $row->chunk_index,
+                        'chunk_index' => $row->chunk_index,
 
                         'content' => $row->content,
 
                         'author' => $row->author,
 
-                        'document_date' =>
-                            $row->document_date,
+                        'document_date' => $row->document_date,
 
                         'similarity' => round(
                             (float) $row->similarity,

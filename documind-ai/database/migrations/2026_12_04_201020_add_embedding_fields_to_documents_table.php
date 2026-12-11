@@ -30,7 +30,7 @@ return new class extends Migration
 
             $table->index([
                 'organization_id',
-                'embedding_status'
+                'embedding_status',
             ]);
         });
     }
@@ -41,7 +41,7 @@ return new class extends Migration
 
             $table->dropIndex([
                 'organization_id',
-                'embedding_status'
+                'embedding_status',
             ]);
 
             $table->dropColumn([

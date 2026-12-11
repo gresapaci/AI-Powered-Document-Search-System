@@ -1,9 +1,9 @@
 <?php
 
 use App\Http\Controllers\AnalyticsController;
-use App\Http\Controllers\SearchController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\OrganizationController;
+use App\Http\Controllers\SearchController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -20,31 +20,31 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
 
-Route::prefix('organizations/{organization}')
-    ->group(function () {
+    Route::prefix('organizations/{organization}')
+        ->group(function () {
 
-        Route::post('/search', [
-            SearchController::class, 'search'
-        ])->middleware('throttle:20,1');
+            Route::post('/search', [
+                SearchController::class, 'search',
+            ])->middleware('throttle:20,1');
 
-        Route::post('/ask', [
-            SearchController::class, 'ask'
-        ])->middleware('throttle:5,1');
+            Route::post('/ask', [
+                SearchController::class, 'ask',
+            ])->middleware('throttle:5,1');
 
-       Route::post(
-             '/ask-stream',
-           [SearchController::class, 'askStream']
+            Route::post(
+                '/ask-stream',
+                [SearchController::class, 'askStream']
             )->middleware('throttle:5,1');
 
-        Route::get('/search-history', [
-            SearchController::class, 'history'
-        ]);
+            Route::get('/search-history', [
+                SearchController::class, 'history',
+            ]);
 
-        Route::get(
-    '/analytics',
-    [AnalyticsController::class, 'index']
-);
-    });
+            Route::get(
+                '/analytics',
+                [AnalyticsController::class, 'index']
+            );
+        });
 
     Route::view('/dashboard', 'app')->name('dashboard');
 
@@ -57,35 +57,35 @@ Route::prefix('organizations/{organization}')
     Route::prefix('organizations')->group(function () {
 
         Route::get('/', [
-            OrganizationController::class, 'index'
+            OrganizationController::class, 'index',
         ]);
 
         Route::post('/', [
-            OrganizationController::class, 'store'
+            OrganizationController::class, 'store',
         ]);
 
         Route::get('/{organization}', [
-            OrganizationController::class, 'show'
+            OrganizationController::class, 'show',
         ]);
 
         Route::patch('/{organization}', [
-            OrganizationController::class, 'update'
+            OrganizationController::class, 'update',
         ]);
 
         Route::delete('/{organization}', [
-            OrganizationController::class, 'destroy'
+            OrganizationController::class, 'destroy',
         ]);
 
         Route::get('/{organization}/members', [
-            OrganizationController::class, 'members'
+            OrganizationController::class, 'members',
         ]);
 
         Route::post('/{organization}/members', [
-            OrganizationController::class, 'addMember'
+            OrganizationController::class, 'addMember',
         ]);
 
         Route::patch('/{organization}/members/{user}', [
-            OrganizationController::class, 'updateRole'
+            OrganizationController::class, 'updateRole',
         ]);
     });
 
@@ -93,23 +93,23 @@ Route::prefix('organizations/{organization}')
         ->group(function () {
 
             Route::get('/', [
-                DocumentController::class, 'index'
+                DocumentController::class, 'index',
             ]);
 
             Route::post('/', [
-                DocumentController::class, 'store'
+                DocumentController::class, 'store',
             ]);
 
             Route::get('/{document}', [
-                DocumentController::class, 'show'
+                DocumentController::class, 'show',
             ]);
 
             Route::get('/{document}/download', [
-                DocumentController::class, 'download'
+                DocumentController::class, 'download',
             ]);
 
             Route::delete('/{document}', [
-                DocumentController::class, 'destroy'
+                DocumentController::class, 'destroy',
             ]);
         });
 });

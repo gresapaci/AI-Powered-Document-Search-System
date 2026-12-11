@@ -55,8 +55,7 @@ class RagService
         if (empty($chunks)) {
 
             return [
-                'answer' =>
-                    'No relevant information was found in your documents.',
+                'answer' => 'No relevant information was found in your documents.',
 
                 'sources' => [],
 
@@ -101,26 +100,19 @@ class RagService
         $context = array_map(
             fn ($source) => [
 
-                'source_number' =>
-                    $source['source_number'],
+                'source_number' => $source['source_number'],
 
-                'citation' =>
-                    '[' . $source['source_number'] . ']',
+                'citation' => '['.$source['source_number'].']',
 
-                'document' =>
-                    $source['title'],
+                'document' => $source['title'],
 
-                'page' =>
-                    $source['page_number'],
+                'page' => $source['page_number'],
 
-                'author' =>
-                    $source['author'] ?? null,
+                'author' => $source['author'] ?? null,
 
-                'date' =>
-                    $source['document_date'] ?? null,
+                'date' => $source['document_date'] ?? null,
 
-                'content' =>
-                    $source['content'],
+                'content' => $source['content'],
             ],
             $sources
         );
@@ -301,7 +293,7 @@ PROMPT;
             )
         );
 
-        if (!empty($invalidCitations)) {
+        if (! empty($invalidCitations)) {
 
             $answer =
                 'The generated answer contained invalid citations. Please try again.';
@@ -320,8 +312,7 @@ PROMPT;
 
             'sources' => $sources,
 
-            'model' =>
-                $result['model'] ?? null,
+            'model' => $result['model'] ?? null,
 
             'metrics' => [
 

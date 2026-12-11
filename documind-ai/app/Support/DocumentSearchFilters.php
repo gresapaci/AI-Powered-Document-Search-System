@@ -11,7 +11,7 @@ class DocumentSearchFilters
         array $filters = []
     ): Builder {
 
-        if (!empty($filters['date_from'])) {
+        if (! empty($filters['date_from'])) {
 
             $query->where(
                 'd.document_date',
@@ -20,7 +20,7 @@ class DocumentSearchFilters
             );
         }
 
-        if (!empty($filters['date_to'])) {
+        if (! empty($filters['date_to'])) {
 
             $query->where(
                 'd.document_date',
@@ -29,7 +29,7 @@ class DocumentSearchFilters
             );
         }
 
-        if (!empty($filters['author'])) {
+        if (! empty($filters['author'])) {
 
             $query->whereRaw(
                 'LOWER(d.author) = LOWER(?)',
@@ -37,7 +37,7 @@ class DocumentSearchFilters
             );
         }
 
-        if (!empty($filters['document_id'])) {
+        if (! empty($filters['document_id'])) {
 
             $query->where(
                 'd.id',

@@ -135,42 +135,32 @@ class AnswerEvaluationService
 
             'citation_error' => $citationError,
 
-            'abstention_correct' =>
-                !$citationError
+            'abstention_correct' => ! $citationError
                 && ($answerable
-                    ? !$abstained && trim($answer) !== ''
+                    ? ! $abstained && trim($answer) !== ''
                     : $abstained),
 
-            'citations_count' =>
-                count($citations),
+            'citations_count' => count($citations),
 
-            'unique_citations_count' =>
-                count($uniqueCitations),
+            'unique_citations_count' => count($uniqueCitations),
 
-            'valid_citations' =>
+            'valid_citations' => $validCitations,
+
+            'invalid_citations' => $invalidCitations,
+
+            'citation_validity' => $citationValidity,
+
+            'citation_coverage' => $this->citationCoverage(
+                $answer,
                 $validCitations,
+                $abstained || $citationError
+            ),
 
-            'invalid_citations' =>
-                $invalidCitations,
+            'citation_relevance' => $citationRelevance,
 
-            'citation_validity' =>
-                $citationValidity,
+            'expected_source_coverage' => $expectedSourceCoverage,
 
-            'citation_coverage' =>
-                $this->citationCoverage(
-                    $answer,
-                    $validCitations,
-                    $abstained || $citationError
-                ),
-
-            'citation_relevance' =>
-                $citationRelevance,
-
-            'expected_source_coverage' =>
-                $expectedSourceCoverage,
-
-            'answer_similarity' =>
-                $answerable && !$citationError
+            'answer_similarity' => $answerable && ! $citationError
 
                     ? $this->answerSimilarity(
                         $answer,
@@ -194,8 +184,8 @@ class AnswerEvaluationService
     ): string {
 
         return (int) $source['document_id']
-            . ':'
-            . (int) $source['page_number'];
+            .':'
+            .(int) $source['page_number'];
     }
 
     public function citationCoverage(
@@ -264,7 +254,7 @@ class AnswerEvaluationService
                 $matches[1] ?? []
             );
 
-            if (!empty(
+            if (! empty(
                 array_intersect(
                     $numbers,
                     $validCitations

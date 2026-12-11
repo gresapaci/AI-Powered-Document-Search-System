@@ -89,8 +89,7 @@ class AnalyticsTest extends TestCase
 
                 'embedding_status' => 'ready',
 
-                'embedding_model' =>
-                    config('services.ollama.embedding_model'),
+                'embedding_model' => config('services.ollama.embedding_model'),
 
                 'page_count' => 5,
 
@@ -233,7 +232,7 @@ class AnalyticsTest extends TestCase
 
         $this->actingAs($user)
             ->getJson(
-                $this->url($organization) . '?days=7'
+                $this->url($organization).'?days=7'
             )
             ->assertOk()
             ->assertJsonPath('period.days', 7)
@@ -243,7 +242,7 @@ class AnalyticsTest extends TestCase
 
         $this->actingAs($user)
             ->getJson(
-                $this->url($organization) . '?days=30'
+                $this->url($organization).'?days=30'
             )
             ->assertOk()
             ->assertJsonPath('overview.total_searches', 2)
@@ -258,7 +257,7 @@ class AnalyticsTest extends TestCase
 
         $this->actingAs($user)
             ->getJson(
-                $this->url($organization) . '?days=15'
+                $this->url($organization).'?days=15'
             )
             ->assertUnprocessable()
             ->assertJsonValidationErrors('days');
@@ -411,7 +410,7 @@ class AnalyticsTest extends TestCase
 
         $this->actingAs($user)
             ->getJson(
-                $this->url($organization) . '?days=7'
+                $this->url($organization).'?days=7'
             )
             ->assertOk()
             ->assertJsonPath('overview.total_searches', 0)
