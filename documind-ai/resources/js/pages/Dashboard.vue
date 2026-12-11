@@ -1,5 +1,6 @@
 <script setup>
 import AiSearch from './AiSearch.vue';
+import Analytics from './Analytics.vue';
 import SearchHistory from './SearchHistory.vue';
 import Documents from './Documents.vue';
 import { computed, onMounted, ref, watch } from 'vue';
@@ -173,7 +174,14 @@ const logout = async () => {
                 >
                     Search History
                 </button>
-                <button disabled>Analytics</button>
+                <button
+                    type="button"
+                    :class="{ active: activePage === 'analytics' }"
+                    :disabled="!currentOrganization"
+                    @click="activePage = 'analytics'"
+                >
+                    Analytics
+                </button>
                 <button disabled>Members</button>
                 <button disabled>Settings</button>
             </nav>
@@ -197,7 +205,9 @@ const logout = async () => {
                 ? 'Documents'
                 : activePage === 'history'
                     ? 'Search History'
-                    : 'AI Search'
+                    : activePage === 'analytics'
+                        ? 'Analytics'
+                        : 'AI Search'
     }}
 </span>
                 <div class="user-avatar">
@@ -327,9 +337,15 @@ const logout = async () => {
 
 <SearchHistory
     v-else-if="activePage === 'history' && selectedId"
-    :key="selectedId"
+    :key="'history-' + selectedId"
     :organization-id="Number(selectedId)"
     @ask-again="askAgainFromHistory"
+/>
+
+<Analytics
+    v-else-if="activePage === 'analytics' && selectedId"
+    :key="'analytics-' + selectedId"
+    :organization-id="Number(selectedId)"
 />
 
 

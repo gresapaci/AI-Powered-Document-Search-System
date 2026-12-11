@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\OrganizationController;
@@ -38,6 +39,11 @@ Route::prefix('organizations/{organization}')
         Route::get('/search-history', [
             SearchController::class, 'history'
         ]);
+
+        Route::get(
+    '/analytics',
+    [AnalyticsController::class, 'index']
+);
     });
 
     Route::view('/dashboard', 'app')->name('dashboard');
