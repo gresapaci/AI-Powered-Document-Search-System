@@ -359,31 +359,143 @@ public function askStream(
      * Retrieve the authenticated user's search history
      * within the selected organization.
      */
-    public function history(
-        Request $request,
-        Organization $organization
-    ): JsonResponse {
+   
+public function history(
+    Request $request,
+    Organization $organization
+) {
+    Gate::forUser($request->user())
+        ->authorize('search', $organization);
 
-        Gate::authorize('search', $organization);
+    $validated = $request->validate([
+        'search' => [
+            'nullable',
+            'string',
+            'max:500',
+        ],
 
-        $history = SearchLog::query()
+        'date_from' => [
+            'nullable',
+            'date_format:Y-m-d',
+        ],
 
-            ->where(
-                'organization_id',
-                $organization->id
-            )
+        'date_to' => [
+            'nullable',
+            'date_format:Y-m-d',
+        ],
 
-            ->where(
-                'user_id',
-                $request->user()->id
-            )
+        'page' => [
+            'nullable',
+            'integer',
+            'min:1',
+        ],
+    ]);
 
-            ->latest()
-
-            ->paginate(20);
-
-        return response()->json($history);
+    if (
+        !empty($validated['date_from'])
+        && !empty($validated['date_to'])
+        && $validated['date_from'] > $validated['date_to']
+    ) {
+        throw \Illuminate\Validation\ValidationException::withMessages([
+            'date_to' => [
+                'The end date must be after or equal to the start date.',
+            ],
+        ]);
     }
+
+    $query = SearchLog::query()
+        ->where('organization_id', $organization->id)
+        ->where('user_id', $request->user()->id);
+
+    // Filter by question.
+
+    if (!empty($validated['search'])) {
+
+        $search = mb_strtolower(
+            trim($validated['search'])
+        );
+
+        $query->whereRaw(
+            'LOWER(query) LIKE ?',
+            ['%' . $search . '%']
+        );
+    }
+
+    // Filter by date.
+
+    if (!empty($validated['date_from'])) {
+
+        $query->whereDate(
+            'created_at',
+            '>=',
+            $validated['date_from']
+        );
+    }
+
+    if (!empty($validated['date_to'])) {
+
+        $query->whereDate(
+            'created_at',
+            '<=',
+            $validated['date_to']
+        );
+    }
+
+    // Calculate statistics for the filtered results.
+
+    $statistics = (clone $query)
+        ->selectRaw('
+            COUNT(*) AS total_searches,
+            AVG(total_ms) AS average_response_ms,
+            AVG(retrieval_ms) AS average_retrieval_ms,
+            AVG(ttft_ms) AS average_ttft_ms,
+            COALESCE(SUM(input_tokens), 0) AS total_input_tokens,
+            COALESCE(SUM(output_tokens), 0) AS total_output_tokens
+        ')
+        ->first();
+
+    // Return paginated search history.
+
+    $history = (clone $query)
+        ->orderByDesc('created_at')
+        ->orderByDesc('id')
+        ->paginate(20)
+        ->withQueryString();
+
+    Gate::forUser($request->user())
+        ->authorize('search', $organization);
+
+    return response()->json([
+        'history' => $history,
+
+        'statistics' => [
+            'total_searches' =>
+                (int) $statistics->total_searches,
+
+            'average_response_ms' =>
+                $statistics->average_response_ms !== null
+                    ? round($statistics->average_response_ms, 2)
+                    : null,
+
+            'average_retrieval_ms' =>
+                $statistics->average_retrieval_ms !== null
+                    ? round($statistics->average_retrieval_ms, 2)
+                    : null,
+
+            'average_ttft_ms' =>
+                $statistics->average_ttft_ms !== null
+                    ? round($statistics->average_ttft_ms, 2)
+                    : null,
+
+            'total_input_tokens' =>
+                (int) $statistics->total_input_tokens,
+
+            'total_output_tokens' =>
+                (int) $statistics->total_output_tokens,
+        ],
+    ]);
+}
+
 
     /**
      * Shared metadata filter validation rules.

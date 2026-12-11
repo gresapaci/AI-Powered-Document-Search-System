@@ -6,11 +6,11 @@
         "expected_answer": "To design, implement and evaluate a transparent early-warning learning analytics dashboard that helps LM Academy administrators identify low-engagement students earlier and more efficiently.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 2
             },
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 3
             }
         ],
@@ -23,7 +23,7 @@
         "expected_answer": "Design Science Research methodology, involving the development and evaluation of a technological artifact in a real environment.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 3
             }
         ],
@@ -36,7 +36,7 @@
         "expected_answer": "Privacy, informed consent, data security, transparency and the possible misinterpretation of student behavior.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 11
             }
         ],
@@ -49,7 +49,7 @@
         "expected_answer": "Approximately 30 to 40 active LM Academy students, subject to institutional approval and participant permission.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 5
             }
         ],
@@ -62,7 +62,7 @@
         "expected_answer": "Approximately two to five administrators or instructors, depending on availability.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 6
             }
         ],
@@ -75,7 +75,7 @@
         "expected_answer": "PHP/Laravel for data processing and security, React.js for the user interface, Chart.js for visual reports and the existing LM Academy relational database.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 5
             }
         ],
@@ -88,11 +88,11 @@
         "expected_answer": "The system will use transparent rule-based early-warning indicators, including inactivity, low course completion, incomplete lessons, lack of assessment participation and reduced activity.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 3
             },
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 4
             }
         ],
@@ -105,7 +105,7 @@
         "expected_answer": "The System Usability Scale developed by Brooke in 1996 consists of ten statements and produces a usability score from 0 to 100. It will be used after the task-based evaluation.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 7
             }
         ],
@@ -118,7 +118,7 @@
         "expected_answer": "31 October 2026.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 11
             }
         ],
@@ -131,11 +131,11 @@
         "expected_answer": "Direct personal identifiers will be removed or replaced with research codes. Data will be securely stored, access will be restricted to authorized users through authentication and role-based permissions, and results will mainly be aggregated.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 6
             },
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 12
             }
         ],
@@ -148,11 +148,11 @@
         "expected_answer": "Task completion time, number of correctly identified students, number of errors, number of successfully completed tasks and number of interface steps or clicks.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 6
             },
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 7
             }
         ],
@@ -165,7 +165,7 @@
         "expected_answer": "No. The dashboard will explain why students are flagged, but final academic decisions will remain with administrators or instructors.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 12
             }
         ],
@@ -178,12 +178,12 @@
         "expected_answer": "Through reviewing academic literature, examining historical LM Academy data, consulting administrators or instructors and testing indicators during the pilot evaluation.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 4
             }
         ],
         "filters": {
-            "document_id": 1
+            "document_id": 3
         }
     },
     {
@@ -193,12 +193,12 @@
         "expected_answer": "Descriptive statistics including mean and median task-completion times, accuracy rates, task-completion percentages, error counts, interface steps and SUS scores. Paired observations will be used, with inferential testing only if the sample and observations are sufficient.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 7
             }
         ],
         "filters": {
-            "document_id": 1
+            "document_id": 3
         }
     },
     {
@@ -208,7 +208,7 @@
         "expected_answer": "A functional learning analytics dashboard, transparent early-warning indicators, evidence about monitoring speed and accuracy, usability evaluation, design recommendations and a practical example of transparent analytics without a complex black-box prediction model.",
         "relevant_sources": [
             {
-                "document_id": 1,
+                "document_id": 3,
                 "page_number": 8
             }
         ],

@@ -1,11 +1,21 @@
 <script setup>
 import AiSearch from './AiSearch.vue';
+import SearchHistory from './SearchHistory.vue';
 import Documents from './Documents.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import api from '../services/api';
 import { organizationService } from '../services/organizationService';
 
 const activePage = ref('overview');
+const historyQuestion = ref('');
+
+function askAgainFromHistory(question) {
+
+    historyQuestion.value = question;
+
+    activePage.value = 'ai-search';
+}
+
 const user = ref(null);
 const organizations = ref([]);
 const selectedId = ref(null);
@@ -151,11 +161,18 @@ const logout = async () => {
                 <button
     :class="{ active: activePage === 'ai-search' }"
     :disabled="!currentOrganization"
-    @click="activePage = 'ai-search'"
+    @click="historyQuestion = ''; activePage = 'ai-search'"
 >
     AI Search
 </button>
-                <button disabled>Search History</button>
+                <button
+                    type="button"
+                    :class="{ active: activePage === 'history' }"
+                    :disabled="!currentOrganization"
+                    @click="activePage = 'history'"
+                >
+                    Search History
+                </button>
                 <button disabled>Analytics</button>
                 <button disabled>Members</button>
                 <button disabled>Settings</button>
@@ -178,7 +195,9 @@ const logout = async () => {
             ? 'Workspace Overview'
             : activePage === 'documents'
                 ? 'Documents'
-                : 'AI Search'
+                : activePage === 'history'
+                    ? 'Search History'
+                    : 'AI Search'
     }}
 </span>
                 <div class="user-avatar">
@@ -302,6 +321,15 @@ const logout = async () => {
     "
     :key="'ai-search-' + currentOrganization.id"
     :organization-id="currentOrganization.id"
+    :initial-question="historyQuestion"
+    @question-loaded="historyQuestion = ''"
+/>
+
+<SearchHistory
+    v-else-if="activePage === 'history' && selectedId"
+    :key="selectedId"
+    :organization-id="Number(selectedId)"
+    @ask-again="askAgainFromHistory"
 />
 
 

@@ -1,10 +1,10 @@
-
 <script setup>
 import {
     ref,
     computed,
     onMounted,
     onBeforeUnmount,
+    watch,
 } from 'vue';
 
 import { searchService }
@@ -18,9 +18,32 @@ const props = defineProps({
         type: Number,
         required: true,
     },
+
+    initialQuestion: {
+        type: String,
+        default: '',
+    },
 });
 
-const query = ref('');
+const emit = defineEmits(['question-loaded']);
+
+const query = ref(props.initialQuestion || '');
+watch(
+    () => props.initialQuestion,
+    (question) => {
+
+        if (question) {
+
+            query.value = question;
+
+            emit('question-loaded');
+        }
+    },
+    {
+        immediate: true,
+    }
+);
+
 const submittedQuery = ref('');
 const topK = ref(3);
 const loading = ref(false);

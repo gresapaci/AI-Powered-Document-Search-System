@@ -1,0 +1,58 @@
+
+[
+    {
+        "id": "unanswerable-001",
+        "question": "What is the exact annual revenue of LM Academy?",
+        "category": "unanswerable",
+        "answerable": false,
+        "expected_answer": "The provided documents do not contain sufficient information.",
+        "relevant_sources": [],
+        "filters": {
+            "document_id": 3
+        }
+    },
+    {
+        "id": "unanswerable-002",
+        "question": "What is the exact salary of the LM Academy administrators?",
+        "category": "unanswerable",
+        "answerable": false,
+        "expected_answer": "The provided documents do not contain sufficient information.",
+        "relevant_sources": [],
+        "filters": {
+            "document_id": 3
+        }
+    },
+    {
+        "id": "unanswerable-003",
+        "question": "What is the final SUS score achieved after the dashboard evaluation?",
+        "category": "unanswerable",
+        "answerable": false,
+        "expected_answer": "The provided documents describe the planned usability evaluation but do not report a final SUS score.",
+        "relevant_sources": [],
+        "filters": {
+            "document_id": 3
+        }
+    },
+    {
+        "id": "unanswerable-004",
+        "question": "What percentage improvement in student academic performance was measured after deploying the dashboard?",
+        "category": "unanswerable",
+        "answerable": false,
+        "expected_answer": "The provided documents do not report a measured percentage improvement in student academic performance.",
+        "relevant_sources": [],
+        "filters": {
+            "document_id": 3
+        }
+    },
+    {
+        "id": "unanswerable-005",
+        "question": "What is the exact budget allocated for developing the learning analytics dashboard?",
+        "category": "unanswerable",
+        "answerable": false,
+        "expected_answer": "The provided documents do not specify the development budget.",
+        "relevant_sources": [],
+        "filters": {
+            "document_id": 3
+        }
+    }
+]
