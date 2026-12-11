@@ -156,3 +156,33 @@ factual correctness or semantic groundedness.
 Final conclusions will be recorded after completing
 all benchmark runs, manual reviews, and regression
 checks.
+
+
+## Post-Security-Hardening Regression
+
+Following the implementation of additional RAG security
+controls, the evaluation framework was executed again.
+
+| Quality Gate | Result |
+|---|---|
+| Retrieval Regression | Passed |
+| Answer Regression | Passed |
+| Unanswerable Regression | Passed |
+| RAG Security Tests | 25/25 Passed |
+| Existing Automated Tests | Passed |
+| PostgreSQL Integration Tests | Passed |
+
+Security changes introduced:
+
+- Prompt injection detection
+- Suspicious document context filtering
+- Shared RAG prompt construction
+- Missing citation validation
+- Optional buffered output validation
+
+The regression checks passed against the approved
+evaluation baselines within configured tolerances.
+
+Passing regression checks does not imply that all
+metrics remained identical or that the system is
+immune to adversarial inputs.
