@@ -125,6 +125,9 @@ class AnswerEvaluationService
         $citationError = str_contains(
             mb_strtolower($answer),
             'invalid citations'
+        ) || str_contains(
+            mb_strtolower($answer),
+            'missing citations'
         );
 
         return [
