@@ -6,6 +6,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Services\AdvancedAiService;
 use App\Services\RagService;
+use App\Services\SummaryQualityService;
 use App\Support\ChatModelChoice;
 use App\Support\WorkspaceActivity;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -44,9 +45,11 @@ class ProcessSummaryBatch implements ShouldQueue
             $ids = json_decode($run->chunk_ids, true, 512, JSON_THROW_ON_ERROR);
             $batch = array_slice($ids, $run->cursor, 4);
             $query->update(['status' => 'processing', 'updated_at' => now()]);
-            $language = $run->language === 'sq' ? 'Albanian' : 'English';
-            $question = "Create a {$run->style} summary of THESE passages only. "
-                ."Use $language. Cite each finding; state missing evidence.";
+            $question = app(SummaryQualityService::class)
+                ->buildPrompt(
+                    $run->language,
+                    $run->style
+                );
             $answer = $choice->run($run->model, fn () => $rag->ask(
                 $user, $org, $question, count($batch), [
                     'scope_document_ids' => [(int) $run->document_id],

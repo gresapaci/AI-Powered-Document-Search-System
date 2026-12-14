@@ -9,10 +9,13 @@ use App\Services\AdvancedRetrievalService;
 use App\Services\HybridSearchService;
 use App\Services\StreamingRagService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Mockery\MockInterface;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class AdvancedAiPlatformTest extends TestCase
@@ -122,7 +125,7 @@ class AdvancedAiPlatformTest extends TestCase
         $this->mock(HybridSearchService::class, function (MockInterface $mock) use ($other) {
             $mock->shouldReceive('search')->once()->andReturn([['document_id' => $other->id]]);
         });
-        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        $this->expectException(HttpException::class);
         app(AdvancedRetrievalService::class)->search($this->owner, $this->org, 'Test', 3,
             ['scope_document_ids' => [$doc->id]]);
     }
@@ -212,5 +215,191 @@ class AdvancedAiPlatformTest extends TestCase
             ->assertJsonPath('unread', 0)->assertJsonCount(0, 'items');
         $this->actingAs($this->owner)->patchJson($this->path('notifications/read'), [])
             ->assertOk()->assertJsonPath('unread', 0);
+    }
+
+    private function invitation(string $token, array $overrides = []): void
+    {
+        DB::table('workspace_invitations')->insert(array_merge([
+            'organization_id' => $this->org->id, 'invited_by' => $this->owner->id,
+            'email' => strtolower($this->outsider->email), 'role' => 'member',
+            'token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay(),
+            'created_at' => now(), 'updated_at' => now(),
+        ], $overrides));
+    }
+
+    public function test_expired_and_revoked_invitations_cannot_be_accepted(): void
+    {
+        $expired = Str::random(64);
+        $revoked = Str::random(64);
+        $this->invitation($expired, ['expires_at' => now()->subMinute()]);
+        $this->invitation($revoked, ['revoked_at' => now()]);
+        $this->actingAs($this->outsider);
+        $this->postJson('/invitations/accept', ['token' => $expired])->assertNotFound();
+        $this->postJson('/invitations/accept', ['token' => $revoked])->assertNotFound();
+        $this->assertDatabaseMissing('organization_user', [
+            'organization_id' => $this->org->id, 'user_id' => $this->outsider->id,
+        ]);
+    }
+
+    public function test_admin_can_invite_and_read_audit_but_member_cannot(): void
+    {
+        $admin = User::factory()->create();
+        $member = User::factory()->create();
+        $this->org->users()->attach([
+            $admin->id => ['role' => 'admin'], $member->id => ['role' => 'member'],
+        ]);
+        $body = ['email' => 'Invitee@Example.test', 'role' => 'viewer'];
+        $this->actingAs($member)->postJson($this->path('invitations'), $body)->assertForbidden();
+        $this->getJson($this->path('audit'))->assertForbidden();
+        $this->actingAs($admin)->postJson($this->path('invitations'), $body)->assertSuccessful();
+        $this->getJson($this->path('audit'))->assertOk();
+        $this->assertDatabaseHas('workspace_invitations', [
+            'organization_id' => $this->org->id, 'email' => 'invitee@example.test',
+        ]);
+        $this->assertDatabaseMissing('workspace_invitations', ['token_hash' => 'invitee@example.test']);
+        $this->actingAs($this->outsider)->getJson($this->path('invitations'))->assertForbidden();
+    }
+
+    public function test_compare_and_suggest_modes_require_scope(): void
+    {
+        $chat = $this->chat();
+        $doc = $this->doc();
+        $base = ['question' => 'Compare', 'request_id' => (string) Str::uuid()];
+        $this->postJson($this->path("chats/$chat/send"),
+            $base + ['mode' => 'compare', 'document_ids' => [$doc->id]])->assertUnprocessable();
+        $this->postJson($this->path("chats/$chat/send"),
+            ['request_id' => (string) Str::uuid()] + $base + ['mode' => 'suggest'])
+            ->assertUnprocessable();
+        $this->postJson($this->path("chats/$chat/send"),
+            $base + ['mode' => 'delete'])->assertUnprocessable();
+        $this->assertDatabaseCount('ai_turns', 0);
+    }
+
+    public function test_feedback_on_another_users_chat_is_not_found(): void
+    {
+        $chat = $this->chat();
+        $this->actingAs($this->viewer)
+            ->patchJson($this->path("chats/$chat/turns/1/feedback"), ['feedback' => 'up'])
+            ->assertNotFound();
+    }
+
+    public function test_outsider_cannot_read_workspace_advanced_data(): void
+    {
+        $this->actingAs($this->outsider);
+        foreach (['summaries', 'notifications', 'analytics', 'documents-page', 'chats'] as $suffix) {
+            $this->getJson($this->path($suffix))->assertForbidden();
+        }
+    }
+
+    public function test_outsider_cannot_open_workspace_document_files(): void
+    {
+        $doc = $this->doc();
+        $url = "/organizations/{$this->org->id}/documents/{$doc->id}";
+        $this->actingAs($this->outsider)->get("$url/download")->assertForbidden();
+        $this->get("$url/preview")->assertForbidden();
+    }
+
+    public function test_import_requires_upload_permission_and_a_supported_file(): void
+    {
+        config(['documind_advanced.converter_url' => 'http://127.0.0.1:8090',
+            'documind_advanced.converter_token' => 'test-token']);
+        Http::fake();
+        $txt = UploadedFile::fake()->createWithContent('notes.txt', 'Hello');
+        $this->actingAs($this->viewer)->post($this->path('import'), ['file' => $txt],
+            ['Accept' => 'application/json'])->assertForbidden();
+        $exe = UploadedFile::fake()->createWithContent('run.exe', 'MZ');
+        $this->actingAs($this->owner)->post($this->path('import'), ['file' => $exe],
+            ['Accept' => 'application/json'])->assertUnprocessable();
+        Http::assertNothingSent();
+    }
+
+    public function test_import_fails_closed_without_converter_or_with_invalid_output(): void
+    {
+        $txt = UploadedFile::fake()->createWithContent('notes.txt', 'Hello');
+        config(['documind_advanced.converter_url' => null,
+            'documind_advanced.converter_token' => null]);
+        $this->actingAs($this->owner)->post($this->path('import'), ['file' => $txt],
+            ['Accept' => 'application/json'])->assertStatus(503);
+
+        config(['documind_advanced.converter_url' => 'http://127.0.0.1:8090',
+            'documind_advanced.converter_token' => 'test-token']);
+        Http::fake(['*' => Http::response('<html>not a pdf</html>', 200)]);
+        $this->post($this->path('import'), ['file' => $txt], ['Accept' => 'application/json'])
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('documents', 0);
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization')
+            && str_contains($request->url(), 'kind=txt'));
+    }
+
+    private function collectionSend(int $chat, array $extra, string $mode = 'ask')
+    {
+        return $this->postJson($this->path("chats/$chat/send"), array_merge([
+            'question' => 'What is the policy?', 'mode' => $mode,
+            'request_id' => (string) Str::uuid(),
+        ], $extra));
+    }
+
+    public function test_collection_scope_only_passes_documents_of_that_collection(): void
+    {
+        $collection = $this->org->collections()->create(['name' => 'Vendors']);
+        $inside = $this->doc('Inside');
+        $inside->update(['collection_id' => $collection->id]);
+        $this->doc('Outside');
+        $chat = $this->chat();
+        $this->mock(StreamingRagService::class, function (MockInterface $mock) use ($inside) {
+            $mock->shouldReceive('stream')->once()->andReturnUsing(
+                function ($user, $org, $q, $k, $filters) use ($inside) {
+                    $this->assertSame([$inside->id], $filters['scope_document_ids']);
+                    yield ['type' => 'done', 'answer' => 'Inside. [1]',
+                        'sources' => [['source_number' => 1, 'document_id' => $inside->id,
+                            'title' => 'Inside', 'page_number' => 1, 'content' => 'Inside.']],
+                        'metrics' => [], 'model' => 'qwen2.5:3b'];
+                }
+            );
+        });
+        $this->collectionSend($chat, ['collection_id' => $collection->id])->assertOk()
+            ->streamedContent();
+        $this->assertDatabaseCount('ai_turns', 1);
+    }
+
+    public function test_empty_or_not_ready_collection_is_rejected(): void
+    {
+        $chat = $this->chat();
+        $empty = $this->org->collections()->create(['name' => 'Empty']);
+        $pending = $this->org->collections()->create(['name' => 'Pending']);
+        $doc = $this->doc('Pending doc');
+        $doc->update(['collection_id' => $pending->id, 'embedding_status' => 'pending']);
+        $this->collectionSend($chat, ['collection_id' => $empty->id])->assertUnprocessable();
+        $this->collectionSend($chat, ['collection_id' => $pending->id])->assertUnprocessable();
+        $this->assertDatabaseCount('ai_turns', 0);
+    }
+
+    public function test_cross_workspace_deleted_and_mixed_collection_scopes_are_rejected(): void
+    {
+        $chat = $this->chat();
+        $foreign = Organization::create(['name' => 'Foreign']);
+        $foreignCollection = $foreign->collections()->create(['name' => 'Foreign']);
+        $own = $this->org->collections()->create(['name' => 'Own']);
+        $doc = $this->doc('Own doc');
+        $doc->update(['collection_id' => $own->id]);
+
+        $this->collectionSend($chat, ['collection_id' => $foreignCollection->id])->assertNotFound();
+        $this->collectionSend($chat, ['collection_id' => $own->id,
+            'document_ids' => [$doc->id]])->assertUnprocessable();
+
+        $this->deleteJson("/organizations/{$this->org->id}/collections/{$own->id}")
+            ->assertSuccessful();
+        $this->collectionSend($chat, ['collection_id' => $own->id])->assertNotFound();
+        $this->assertDatabaseCount('ai_turns', 0);
+    }
+
+    public function test_collection_larger_than_five_documents_is_rejected(): void
+    {
+        $chat = $this->chat();
+        $collection = $this->org->collections()->create(['name' => 'Big']);
+        foreach (range(1, 6) as $i) {
+            $this->doc("Doc $i")->update(['collection_id' => $collection->id]);
+        }
+        $this->collectionSend($chat, ['collection_id' => $collection->id])->assertUnprocessable();
     }
 }

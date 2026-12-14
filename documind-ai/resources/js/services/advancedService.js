@@ -34,10 +34,42 @@ export const advancedService = {
                 'X-CSRF-TOKEN': csrf || '' },
             body: JSON.stringify(data),
         });
-        if (!response.ok) {
-            const json = await response.json().catch(() => ({}));
-            throw new Error(json.message || `Request failed (${response.status})`);
-        }
+       if (!response.ok) {
+    const json = await response.json()
+        .catch(() => ({}));
+
+    if (response.status === 429) {
+        const retryAfter = Number(
+            response.headers.get('Retry-After') || 60
+        );
+
+        const seconds = Number.isFinite(retryAfter)
+            && retryAfter > 0
+                ? Math.ceil(retryAfter)
+                : 60;
+
+        throw new Error(
+            `Too many requests. Please try again in ${seconds} seconds.`
+        );
+    }
+
+    if (response.status === 422) {
+        const validationErrors = Object.values(
+            json.errors || {}
+        ).flat();
+
+        throw new Error(
+            validationErrors[0] ||
+            json.message ||
+            'Please check the selected documents.'
+        );
+    }
+
+    throw new Error(
+        json.message ||
+        `Request failed (${response.status})`
+    );
+}
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let pending = '';

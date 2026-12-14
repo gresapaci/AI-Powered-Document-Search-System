@@ -21,7 +21,8 @@ const register = async () => {
     try {
         await api.post('/register', form);
 
-        window.location.href = '/dashboard';
+        window.location.href = '/dashboard'
+            + (/^#invite=[A-Za-z0-9]{64}$/.test(window.location.hash) ? window.location.hash : '');
     } catch (error) {
         errors.value = error.response?.data?.errors || {};
         message.value = error.response?.data?.message

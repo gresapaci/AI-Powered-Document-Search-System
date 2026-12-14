@@ -4,13 +4,17 @@
 import WorkspaceStats from '../components/workspace/WorkspaceStats.vue';
 import QuickActions from '../components/workspace/QuickActions.vue';
 
-import { computed, onMounted, ref, watch } from 'vue';
+import {
+    computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import DeleteWorkspaceModal from '../components/workspace/DeleteWorkspaceModal.vue';
 
 import Settings from './Settings.vue';
 import ProfileDropdown from '../components/layout/ProfileDropdown.vue';
 
 import AiSearch from './AiSearch.vue';
+import AiConversations from './AiConversations.vue';
+import WorkspaceTools from './WorkspaceTools.vue';
+import NotificationBell from '../components/advanced/NotificationBell.vue';
 import Analytics from './Analytics.vue';
 import SearchHistory from './SearchHistory.vue';
 import Documents from './Documents.vue';
@@ -31,6 +35,7 @@ const activePage = ref('overview');
 const historyQuestion = ref('');
 const autoOpenUpload = ref(false);
 const settingsTab = ref('profile');
+const toolsTab = ref('preferences');
 const workspaceSettingsBusy = ref(false);
 
 const user = ref(null);
@@ -58,19 +63,23 @@ const navigation = [
     { id: 'overview', label: 'Overview' },
     { id: 'documents', label: 'Documents' },
     { id: 'ai-search', label: 'AI Search' },
+    { id: 'ai-conversations', label: 'AI Conversations' },
     { id: 'history', label: 'Search History' },
     { id: 'analytics', label: 'Analytics' },
     { id: 'members', label: 'Members' },
+    { id: 'tools', label: 'Workspace Tools' },
 ];
 
 const pageTitles = {
     overview: 'Workspace Overview',
     documents: 'Documents',
     'ai-search': 'AI Search',
+    'ai-conversations': 'AI Conversations',
     history: 'Search History',
     analytics: 'Analytics',
     members: 'Team Members',
     settings: 'Settings',
+    tools: 'Workspace Tools',
 };
 
 const currentOrganization = computed(() =>
@@ -89,6 +98,141 @@ const pageTitle = computed(() =>
     pageTitles[activePage.value] || 'Workspace Overview'
 );
 
+// Persistent dashboard navigation
+
+const validPages = [
+    'overview',
+    'documents',
+    'ai-search',
+    'ai-conversations',
+    'history',
+    'analytics',
+    'members',
+    'tools',
+    'settings'
+];
+
+const validSettingsTabs = [
+    'profile',
+    'security',
+    'appearance',
+    'workspace'
+];
+
+function getValidToolsTabs() {
+    const tabs = ['preferences', 'join'];
+
+    if (currentOrganization.value) {
+        tabs.push('notifications', 'analytics', 'library');
+
+        const role = currentOrganization.value.pivot?.role;
+
+        if (['owner', 'admin'].includes(role)) {
+            tabs.push('invitations', 'audit');
+        }
+
+        if (['owner', 'admin', 'member'].includes(role)) {
+            tabs.push('import');
+        }
+    }
+
+    return tabs;
+}
+
+function syncNavigationUrl(replace = false) {
+    const url = new URL(window.location.href);
+
+    url.searchParams.set('tab', activePage.value);
+    url.searchParams.delete('section');
+
+    if (activePage.value === 'tools') {
+        url.searchParams.set('section', toolsTab.value);
+    }
+
+    if (activePage.value === 'settings') {
+        url.searchParams.set('section', settingsTab.value);
+    }
+
+    if (url.href === window.location.href) {
+        return;
+    }
+
+    const method = replace ? 'replaceState' : 'pushState';
+
+    window.history[method](
+        window.history.state,
+        '',
+        url.href
+    );
+}
+
+function restoreNavigationFromUrl() {
+    const url = new URL(window.location.href);
+
+    let page = url.searchParams.get('tab') || 'overview';
+    const section = url.searchParams.get('section');
+
+    if (!validPages.includes(page)) {
+        page = 'overview';
+    }
+
+    if (
+        !currentOrganization.value &&
+        !['overview', 'settings', 'tools'].includes(page)
+    ) {
+        page = 'overview';
+    }
+
+    autoOpenUpload.value = false;
+    historyQuestion.value = '';
+
+    if (page === 'tools') {
+        toolsTab.value = getValidToolsTabs().includes(section)
+            ? section
+            : 'preferences';
+    }
+
+    if (page === 'settings') {
+        settingsTab.value = validSettingsTabs.includes(section)
+            ? section
+            : 'profile';
+    }
+
+    // Preserve invitation navigation.
+    if (/^#invite=[A-Za-z0-9]{64}$/.test(url.hash)) {
+        toolsTab.value = 'join';
+        page = 'tools';
+    }
+
+    activePage.value = page;
+}
+
+function handleBrowserNavigation() {
+    if (workspaceSettingsBusy.value) {
+        syncNavigationUrl(true);
+        return;
+    }
+
+    restoreNavigationFromUrl();
+    syncNavigationUrl(true);
+}
+
+watch(
+    [activePage, settingsTab, toolsTab],
+    () => {
+        if (!initialLoading.value) {
+            syncNavigationUrl();
+        }
+    }
+);
+
+onBeforeUnmount(() => {
+    window.removeEventListener(
+        'popstate',
+        handleBrowserNavigation
+    );
+});
+
 function notify(message, type = 'success') {
     toast.value = { message, type };
 }
@@ -100,13 +244,13 @@ function navigate(page) {
     }
 
     if (
-        !['overview', 'settings'].includes(page)
+        !['overview', 'settings', 'tools'].includes(page)
         && !currentOrganization.value
     ) {
         return;
     }
 
-    if (page === 'settings' && !user.value) {
+    if (['settings', 'tools'].includes(page) && !user.value) {
         return;
     }
 
@@ -117,6 +261,28 @@ function navigate(page) {
     }
 
     activePage.value = page;
+}
+
+function openTools(tab = 'preferences') {
+
+    if (workspaceSettingsBusy.value) {
+        return;
+    }
+
+    toolsTab.value = tab;
+
+    navigate('tools');
+}
+
+async function onWorkspaceJoined(id) {
+    await loadOrganizations();
+
+    if (organizations.value.some(org => org.id === Number(id))) {
+        selectedId.value = Number(id);
+    }
+
+    notify('Workspace joined.');
+    activePage.value = 'overview';
 }
 
 function openSettings(tab = 'profile') {
@@ -183,7 +349,7 @@ async function loadOrganizations() {
             : organizations.value[0]?.id ?? null;
     }
 
-    if (!selectedId.value && activePage.value !== 'settings') {
+    if (!selectedId.value && !['settings', 'tools'].includes(activePage.value)) {
         activePage.value = 'overview';
     }
 }
@@ -201,7 +367,7 @@ watch(selectedId, (id) => {
     } else {
         localStorage.removeItem(key);
 
-        if (activePage.value !== 'settings') {
+        if (!['settings', 'tools'].includes(activePage.value)) {
             activePage.value = 'overview';
         }
     }
@@ -213,9 +379,18 @@ onMounted(async () => {
 
         user.value = response.data;
 
-await loadThemePreference();
+        await loadThemePreference();
 
-await loadOrganizations();
+        await loadOrganizations();
+
+        restoreNavigationFromUrl();
+
+        syncNavigationUrl(true);
+
+        window.addEventListener(
+            'popstate',
+            handleBrowserNavigation
+        );
 
     } catch (err) {
         if (err.response?.status === 401) {
@@ -498,8 +673,9 @@ async function logout() {
                     type="button"
                     :class="{ active: activePage === item.id }"
                     :disabled="
-                        item.id !== 'overview' &&
-                        !currentOrganization
+                        initialLoading ||
+                        (!['overview', 'tools'].includes(item.id) &&
+                        !currentOrganization)
                     "
                     @click="navigate(item.id)"
                 >
@@ -539,14 +715,23 @@ async function logout() {
 
                 <span>{{ pageTitle }}</span>
 
-                <ProfileDropdown
-    v-if="user"
-    :user="user"
-    @profile="openSettings('profile')"
-    @security="openSettings('security')"
-    @appearance="openSettings('appearance')"
-    @logout="logout"
-/>
+                <div class="dm-adv-header-actions">
+                    <NotificationBell
+                        v-if="currentOrganization"
+                        :key="'bell-' + currentOrganization.id"
+                        :organization-id="Number(currentOrganization.id)"
+                        @open="openTools('notifications')"
+                    />
+
+                    <ProfileDropdown
+                        v-if="user"
+                        :user="user"
+                        @profile="openSettings('profile')"
+                        @security="openSettings('security')"
+                        @appearance="openSettings('appearance')"
+                        @logout="logout"
+                    />
+                </div>
             </header>
 
             <section
@@ -671,6 +856,26 @@ async function logout() {
                 :initial-question="historyQuestion"
                 @question-loaded="historyQuestion = ''"
             />
+
+            <AiConversations
+                v-else-if="
+                    activePage === 'ai-conversations' &&
+                    currentOrganization
+                "
+                :key="'ai-conversations-' + currentOrganization.id"
+                :organization-id="Number(currentOrganization.id)"
+            />
+
+           <WorkspaceTools
+    v-else-if="activePage === 'tools' && user"
+    :key="'tools-' + (currentOrganization?.id ?? 'none') + '-' + toolsTab"
+    :organization-id="currentOrganization ? Number(currentOrganization.id) : null"
+    :role="currentOrganization?.pivot?.role || ''"
+    :initial-tab="toolsTab"
+    @tab-change="toolsTab = $event"
+    @joined="onWorkspaceJoined"
+    @documents="navigate('documents')"
+/>
 
             <SearchHistory
                 v-else-if="activePage === 'history' && selectedId"

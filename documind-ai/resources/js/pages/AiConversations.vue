@@ -1,4 +1,5 @@
 <script setup>
+import DocumentComparison from '../components/advanced/DocumentComparison.vue';
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { advancedService as api, apiError } from '../services/advancedService';
 import CitedAnswer from '../components/advanced/CitedAnswer.vue';
@@ -14,8 +15,36 @@ const summaryDoc = ref(null), summaryStyle = ref('detailed'), runs = ref([]);
 const busy = ref(false), loadingChat = ref(false), summaryBusy = ref(false);
 const tab = ref('chat'), status = ref(''), error = ref(''), viewer = ref(null);
 let controller, disposed = false, interval, chatGeneration = 0, listGeneration = 0;
-const canSend = computed(() => !busy.value && !loadingChat.value && active.value &&
-    (draft.value.trim() || mode.value === 'suggest'));
+const scopeError = computed(() => {
+    if (
+        mode.value === 'compare' &&
+        !collection.value &&
+        selected.value.length < 2
+    ) {
+        return 'Select at least two AI Ready documents to compare.';
+    }
+
+    if (
+        mode.value === 'suggest' &&
+        !collection.value &&
+        selected.value.length === 0
+    ) {
+        return 'Select a document or collection.';
+    }
+
+    return '';
+});
+
+const canSend = computed(() =>
+    !busy.value &&
+    !loadingChat.value &&
+    !!active.value &&
+    !scopeError.value &&
+    (
+        !!draft.value.trim() ||
+        mode.value === 'suggest'
+    )
+);
 const pending = computed(() => runs.value.some(r => ['pending', 'processing'].includes(r.status)));
 const selectedTitle = computed(() => chats.value.find(c => c.id === active.value)?.title || 'New conversation');
 
@@ -38,7 +67,10 @@ async function openChat(id) {
     finally { if (!disposed && token === chatGeneration) loadingChat.value = false; }
 }
 async function newChat() {
-    if (busy.value || loadingChat.value) return;
+    if (!retry && scopeError.value) {
+    error.value = scopeError.value;
+    return;
+}
     loadingChat.value = true;
     try {
         const { data } = await api.createChat(org);
@@ -195,7 +227,18 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); clearInterval(inte
                     <article v-for="turn in turns" :key="turn.id">
                         <div class="dm-adv-user-message">{{ turn.question }}</div>
                         <small>DocuMind AI · {{ turn.mode }} · {{ turn.model }}</small>
-                        <CitedAnswer :answer="turn.answer" :sources="turn.sources" @source="viewer = $event" />
+                        <DocumentComparison
+    v-if="turn.mode === 'compare'"
+    :turn="turn"
+    @source="viewer = $event"
+/>
+
+<CitedAnswer
+    v-else
+    :answer="turn.answer"
+    :sources="turn.sources"
+    @source="viewer = $event"
+/>
                         <div v-if="suggestedQuestions(turn).length" class="dm-adv-sources">
                             <button v-for="question in suggestedQuestions(turn)" :key="question"
                                 :disabled="busy" @click="useSuggestion(question, turn)">{{ question }}</button>
@@ -213,27 +256,191 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); clearInterval(inte
                         <option value="compare">Compare documents</option><option value="suggest">Suggest questions</option></select>
                         <label><input v-model="followUp" type="checkbox" :disabled="busy || mode !== 'ask'"> Follow-up context</label></div>
                     <textarea v-model="draft" maxlength="1000" :disabled="busy || !active" rows="3" placeholder="Ask a question..."></textarea>
+                   <p
+    v-if="scopeError && !busy"
+    class="dm-scope-validation"
+    role="status"
+>
+    {{ scopeError }}
+</p>
                     <button v-if="busy" type="button" @click="stop">Stop</button>
                     <button v-else type="submit" class="primary-button" :disabled="!canSend">Send</button>
                 </form>
             </main>
         </div>
         <div v-else class="dm-adv-panel">
-            <h2>Summarize document</h2><p>Section-by-section summaries cover indexed chunks, with citations for each section.</p>
+            <h2>Summarize document</h2><p>
+    Generate cited document summaries with consolidated
+    key points and access to the original sections.
+</p>
             <form class="dm-adv-toolbar" @submit.prevent="summarize"><select v-model="summaryStyle">
                 <option value="quick">Quick summary</option><option value="detailed">Detailed summary</option>
                 <option value="key-findings">Key findings</option><option value="executive">Executive summary</option>
                 <option value="action-items">Action items</option></select>
                 <button class="primary-button" :disabled="summaryBusy || !summaryDoc">Generate summary</button>
                 <button type="button" @click="guard(loadRuns())">Refresh</button></form>
-            <article v-for="run in runs" :key="run.id" class="dm-adv-run">
-                <h3>{{ run.document_title }} · {{ run.style }} · {{ run.status }}</h3>
-                <progress :value="run.cursor" :max="run.total_chunks || 1"></progress>
-                <small>{{ run.cursor }} / {{ run.total_chunks }} chunks processed</small>
-                <p v-if="run.error" class="dm-adv-error">{{ run.error }}</p>
-                <details v-for="(section, index) in run.sections" :key="index"><summary>Section {{ index + 1 }}</summary>
-                    <CitedAnswer :answer="section.answer" :sources="section.sources" @source="viewer = $event" /></details>
-            </article>
+
+<article
+    v-for="run in runs"
+    :key="run.id"
+    class="dm-adv-run dm-summary-run"
+>
+
+    <div class="dm-summary-header">
+
+        <div>
+
+            <small class="dm-summary-eyebrow">
+                DOCUMENT SUMMARY
+            </small>
+
+            <h3>{{ run.document_title }}</h3>
+
+            <p class="dm-summary-meta">
+                {{ run.style }} · {{ run.model }}
+            </p>
+
+        </div>
+
+        <span
+            class="dm-summary-status"
+            :class="'status-' + run.status"
+        >
+            {{ run.status }}
+        </span>
+
+    </div>
+
+    <div class="dm-summary-progress">
+
+        <progress
+            :value="run.cursor"
+            :max="run.total_chunks || 1"
+        ></progress>
+
+        <small>
+            {{ run.cursor }} /
+            {{ run.total_chunks }} chunks processed
+        </small>
+
+    </div>
+
+    <p
+        v-if="run.error"
+        class="dm-adv-error"
+        role="alert"
+    >
+        {{ run.error }}
+    </p>
+
+    <template
+        v-if="run.status === 'ready' && run.consolidated"
+    >
+
+        <div class="dm-summary-stat-grid">
+
+            <div>
+
+                <small>Key points</small>
+
+                <strong>
+                    {{ run.consolidated.points_count }}
+                </strong>
+
+            </div>
+
+            <div>
+
+                <small>Sources</small>
+
+                <strong>
+                    {{ run.consolidated.sources.length }}
+                </strong>
+
+            </div>
+
+            <div>
+
+                <small>Duplicates removed</small>
+
+                <strong>
+                    {{ run.consolidated.duplicates_removed }}
+                </strong>
+
+            </div>
+
+        </div>
+
+        <div class="dm-summary-result">
+
+            <h3>Consolidated summary</h3>
+
+            <p class="dm-summary-meta">
+                Cited points extracted from the generated
+                document sections.
+            </p>
+
+            <CitedAnswer
+                v-if="run.consolidated.answer"
+                :answer="run.consolidated.answer"
+                :sources="run.consolidated.sources"
+                @source="viewer = $event"
+            />
+
+            <p
+                v-else
+                class="dm-summary-notice"
+            >
+                No cited points could be consolidated.
+                Review the original sections below.
+            </p>
+
+            <p
+                v-if="run.consolidated.sections_skipped > 0"
+                class="dm-summary-notice"
+            >
+                {{ run.consolidated.sections_skipped }}
+                section(s) did not provide usable cited points.
+            </p>
+
+        </div>
+
+    </template>
+
+    <details class="dm-summary-original">
+
+        <summary>
+            Original sections
+            ({{ run.sections.length }})
+        </summary>
+
+        <p class="dm-summary-meta">
+            Review the original generated answers and
+            their individual sources.
+        </p>
+
+        <details
+            v-for="(section, index) in run.sections"
+            :key="index"
+            class="dm-summary-section"
+        >
+
+            <summary>
+                Section {{ index + 1 }}
+            </summary>
+
+            <CitedAnswer
+                :answer="section.answer"
+                :sources="section.sources"
+                @source="viewer = $event"
+            />
+
+        </details>
+
+    </details>
+
+</article>
+
         </div>
         <CitationViewer v-if="viewer"
             :key="`${viewer.document_id}-${viewer.page_number}-${viewer.source_number}`"

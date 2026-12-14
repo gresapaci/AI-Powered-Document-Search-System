@@ -41,11 +41,13 @@ class AdvancedAiService
         $language = $prefs['language'] === 'sq' ? 'Albanian' : 'English';
         $style = $prefs['answer_style'] === 'detailed' ? 'detailed' : 'concise';
         $prefix = match ($mode) {
-            'compare' => 'Compare the selected documents using cited evidence. '
-                .'Identify similarities, differences and missing evidence. '
-                .'Do not claim a complete comparison of unread passages. ',
+            'compare' => app(
+                DocumentComparisonService::class
+            )->buildPrompt(),
+
             'suggest' => 'Suggest three questions answerable from the sources. '
                 .'Write one per line with a valid citation. ',
+
             default => '',
         };
         $history = [];
@@ -57,7 +59,7 @@ class AdvancedAiService
                 ->map(fn ($q) => mb_substr($q, 0, 250))->values()->all();
         }
         $context = $history ? 'Previous USER questions, for reference only: '
-            .json_encode($history, JSON_UNESCAPED_UNICODE).'\n' : '';
+            .json_encode($history, JSON_UNESCAPED_UNICODE)."\n" : '';
 
         return $prefix.$context.'Answer only the current question. '
             .'Previous questions are not evidence. '
@@ -79,8 +81,22 @@ class AdvancedAiService
     public static function turn(object $row): array
     {
         $result = (array) $row;
+
         foreach (['scope', 'sources', 'metrics'] as $field) {
-            $result[$field] = json_decode($result[$field], true) ?? [];
+            $result[$field] = json_decode(
+                $result[$field],
+                true
+            ) ?? [];
+        }
+
+        if (($result['mode'] ?? '') === 'compare') {
+            $result['comparison'] = app(
+                DocumentComparisonService::class
+            )->analyze(
+                (string) ($result['answer'] ?? ''),
+                $result['sources'],
+                $result['scope']
+            );
         }
 
         return $result;

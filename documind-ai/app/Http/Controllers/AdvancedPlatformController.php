@@ -74,10 +74,22 @@ class AdvancedPlatformController extends Controller
         });
         try {
             $link = url('/dashboard').'#invite='.$token;
-            Mail::raw("You have been invited to a DocuMind AI workspace.\n"
-                ."Sign in or register with the invited email, then open:\n$link\n"
-                ."Alternatively paste this code in Workspace Tools: $token\n"
-                .'Expires in 72 hours.', fn ($message) => $message->to($email)->subject('DocuMind AI workspace invitation'));
+            Mail::send(
+                'emails.workspace-invitation',
+                [
+                    'inviterName' => $r->user()->name,
+                    'workspaceName' => $organization->name,
+                    'role' => $v['role'],
+                    'invitationUrl' => $link,
+                    'token' => $token,
+                ],
+                function ($message) use ($email, $organization) {
+                    $message->to($email)
+                        ->subject(
+                            'You are invited to join '.$organization->name.' | DocuMind AI'
+                        );
+                }
+            );
         } catch (Throwable $e) {
             DB::table('workspace_invitations')->where('id', $id)
                 ->update(['revoked_at' => now(), 'updated_at' => now()]);

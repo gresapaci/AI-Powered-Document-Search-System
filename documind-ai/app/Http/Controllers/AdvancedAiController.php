@@ -6,6 +6,7 @@ use App\Jobs\ProcessSummaryBatch;
 use App\Models\Organization;
 use App\Services\AdvancedAiService;
 use App\Services\StreamingRagService;
+use App\Services\SummaryQualityService;
 use App\Support\AdvancedPreferences;
 use App\Support\ChatModelChoice;
 use App\Support\WorkspaceActivity;
@@ -116,7 +117,7 @@ class AdvancedAiController extends Controller
         abort_unless(in_array($model, config('documind_advanced.chat_models'), true), 422);
 
         return response()->stream(function () use (
-            $r, $organization, $chat, $record, $v, $user, $scope,
+            $r, $organization, $chat, $v, $user, $scope,
             $ai, $rag, $choice, $model
         ) {
             $emit = static function (array $event): void {
@@ -187,7 +188,7 @@ class AdvancedAiController extends Controller
                 $answer = (string) ($final['answer'] ?? '');
                 abort_if(trim($answer) === '', 502);
                 $saved = DB::transaction(function () use (
-                    $r, $organization, $chat, $record, $v, $scope, $final, $answer, $sources,
+                    $r, $organization, $chat, $v, $scope, $final, $answer, $sources,
                     $model
                 ) {
                     Organization::query()->lockForUpdate()->findOrFail($organization->id);
@@ -253,19 +254,53 @@ class AdvancedAiController extends Controller
         return AdvancedAiService::turn($query->first());
     }
 
-    public function summaries(Request $r, Organization $organization)
-    {
+    public function summaries(
+        Request $r,
+        Organization $organization
+    ) {
         Gate::authorize('search', $organization);
 
         return DB::table('ai_summary_runs as run')
-            ->join('documents as d', 'd.id', '=', 'run.document_id')
-            ->where('run.organization_id', $organization->id)
-            ->where('run.user_id', $r->user()->id)
-            ->select('run.*', 'd.title as document_title')
-            ->latest('run.id')->limit(20)->get()
+            ->join(
+                'documents as d',
+                'd.id',
+                '=',
+                'run.document_id'
+            )
+            ->where(
+                'run.organization_id',
+                $organization->id
+            )
+            ->where(
+                'run.user_id',
+                $r->user()->id
+            )
+            ->select(
+                'run.*',
+                'd.title as document_title'
+            )
+            ->latest('run.id')
+            ->limit(20)
+            ->get()
             ->map(function ($row) {
-                $row->sections = json_decode($row->sections, true) ?? [];
-                $row->total_chunks = count(json_decode($row->chunk_ids, true) ?? []);
+
+                $row->sections = json_decode(
+                    $row->sections,
+                    true
+                ) ?? [];
+
+                $row->total_chunks = count(
+                    json_decode(
+                        $row->chunk_ids,
+                        true
+                    ) ?? []
+                );
+
+                $row->consolidated = $row->status === 'ready'
+                    ? app(SummaryQualityService::class)
+                        ->consolidate($row->sections)
+                    : null;
+
                 unset($row->chunk_ids);
 
                 return $row;

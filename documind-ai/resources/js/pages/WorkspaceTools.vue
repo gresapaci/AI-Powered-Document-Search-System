@@ -4,7 +4,11 @@ import { advancedService as api, apiError } from '../services/advancedService';
 import ServerDocumentLibrary from '../components/advanced/ServerDocumentLibrary.vue';
 const props = defineProps({ organizationId: { type: Number, default: null },
     role: { type: String, default: '' }, initialTab: { type: String, default: 'preferences' } });
-const emit = defineEmits(['joined', 'documents']);
+const emit = defineEmits([
+    'joined',
+    'documents',
+    'tab-change'
+]);
 const org = props.organizationId;
 const admin = computed(() => ['owner', 'admin'].includes(props.role));
 const canUpload = computed(() => ['owner', 'admin', 'member'].includes(props.role));
@@ -48,11 +52,31 @@ async function importFile() {
     success.value = 'Derived PDF uploaded. Check Documents for processing status.';
 }
 function chooseTab(value) {
-    if (busy.value || !tabs.value.some(([id]) => id === value)) return;
+    if (
+        busy.value ||
+        !tabs.value.some(([id]) => id === value)
+    ) {
+        return;
+    }
+
+    if (value !== props.initialTab) {
+        emit('tab-change', value);
+        return;
+    }
+
     tab.value = value;
-    const actions = { preferences: loadPreferences, invitations: loadInvites, notifications: loadNotifications,
-        audit: loadAudit, analytics: loadAnalytics };
-    if (actions[value]) run(actions[value]);
+
+    const actions = {
+        preferences: loadPreferences,
+        invitations: loadInvites,
+        notifications: loadNotifications,
+        audit: loadAudit,
+        analytics: loadAnalytics
+    };
+
+    if (actions[value]) {
+        run(actions[value]);
+    }
 }
 watch(() => props.initialTab, value => chooseTab(value));
 onMounted(() => {

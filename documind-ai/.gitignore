@@ -40,3 +40,7 @@ Thumbs.db
 
 # Test artifacts
 /coverage/
+
+# Temporary AI context exports
+/*-context.txt
+/context-*.txt

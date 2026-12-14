@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+import pikepdf
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 
@@ -36,7 +38,15 @@ def convert(data: bytes, kind: str, ocr: bool) -> bytes:
                 "-l", "eng+sqi", str(pdf), str(output),
             ], check=True, timeout=120, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL)
-            pdf = output
+            # The app's PHP text extractor cannot read PDF object streams,
+            # which OCRmyPDF writes by default, so store a plain-object copy.
+            plain = root / "ocr-plain.pdf"
+            with pikepdf.open(output) as document:
+                document.save(
+                    plain,
+                    object_stream_mode=pikepdf.ObjectStreamMode.disable,
+                )
+            pdf = plain
         if pdf.stat().st_size > limit:
             raise ValueError("PDF exceeds size limit")
         result = pdf.read_bytes()
