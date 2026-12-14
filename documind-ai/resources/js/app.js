@@ -28,5 +28,6 @@ import '../css/overviewPolish.css';
 import '../css/documentsPolish.css';
 import '../css/aiPolish.css';
 import '../css/finalPolish.css';
+import '../css/responsive.css';
 
 createApp(App).mount('#app');

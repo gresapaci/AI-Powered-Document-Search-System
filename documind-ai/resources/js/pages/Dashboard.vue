@@ -269,6 +269,8 @@ function notify(message, type = 'success') {
     toast.value = { message, type };
 }
 
+const mobileNavOpen = ref(false);
+
 function navigate(page) {
 
     if (workspaceSettingsBusy.value) {
@@ -293,6 +295,7 @@ function navigate(page) {
     }
 
     activePage.value = page;
+    mobileNavOpen.value = false;
 }
 
 function openTools(tab = 'preferences') {
@@ -662,9 +665,20 @@ async function logout() {
 </script>
 
 <template>
-    <div class="workspace-layout">
+    <div class="workspace-layout" @keydown.esc="mobileNavOpen = false">
 
-        <aside class="workspace-sidebar">
+        <div
+            v-if="mobileNavOpen"
+            class="dm-mobile-nav-overlay"
+            aria-hidden="true"
+            @click="mobileNavOpen = false"
+        ></div>
+
+        <aside
+            id="workspace-sidebar"
+            class="workspace-sidebar"
+            :class="{ 'dm-sidebar-open': mobileNavOpen }"
+        >
 
             <div class="workspace-brand">
                 <div class="brand-icon">D</div>
@@ -788,6 +802,28 @@ async function logout() {
         <main class="workspace-main">
 
             <header class="workspace-header">
+
+                <button
+                    type="button"
+                    class="dm-mobile-menu-button"
+                    :aria-label="mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'"
+                    :aria-expanded="mobileNavOpen"
+                    aria-controls="workspace-sidebar"
+                    @click="mobileNavOpen = !mobileNavOpen"
+                >
+                    <svg
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M4 7h16M4 12h16M4 17h16"/>
+                    </svg>
+                </button>
 
                 <div class="dm-header-breadcrumb">
 

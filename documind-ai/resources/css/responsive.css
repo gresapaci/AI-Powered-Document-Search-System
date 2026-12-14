@@ -1,0 +1,98 @@
+/* =========================================
+   DOCUMIND AI — RESPONSIVE APPLICATION SHELL
+   Collapsible navigation drawer for tablets
+   and phones (900px and below).
+========================================= */
+
+.dm-mobile-menu-button,
+.dm-mobile-nav-overlay {
+    display: none;
+}
+
+@media (max-width: 900px) {
+
+    .workspace-layout {
+        display: block;
+    }
+
+    .workspace-layout .workspace-main {
+        width: 100%;
+        min-width: 0;
+    }
+
+    /* Sidebar becomes an off-canvas drawer */
+
+    .workspace-layout .workspace-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        z-index: 1000;
+        width: min(300px, 85vw);
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        transform: translateX(-100%);
+        visibility: hidden;
+        transition:
+            transform .22s ease,
+            visibility .22s;
+    }
+
+    .workspace-layout .workspace-sidebar.dm-sidebar-open {
+        transform: translateX(0);
+        visibility: visible;
+        box-shadow: 0 0 40px rgba(0, 0, 0, .35);
+    }
+
+    .dm-mobile-nav-overlay {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 999;
+        background: rgba(9, 9, 11, .55);
+    }
+
+    /* Menu button in the header */
+
+    .workspace-header .dm-mobile-menu-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        margin-right: 12px;
+        border: 1px solid var(--dm-border);
+        border-radius: var(--dm-radius-md);
+        background: var(--dm-surface);
+        color: var(--dm-text);
+        cursor: pointer;
+    }
+
+    .workspace-header .dm-mobile-menu-button:hover {
+        background: var(--dm-hover);
+    }
+
+    .workspace-header .dm-mobile-menu-button:focus-visible {
+        outline: 2px solid var(--dm-accent-text);
+        outline-offset: 2px;
+    }
+
+    .workspace-header .dm-header-breadcrumb {
+        min-width: 0;
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .workspace-layout .workspace-sidebar {
+        transition: none;
+    }
+}
