@@ -79,6 +79,19 @@ jobs:
       - name: Laravel tests
         run: php artisan test
 
+      - name: Prepare PostgreSQL integration database
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5433
+          DB_DATABASE: documind_test
+          DB_USERNAME: documind
+          DB_PASSWORD: ci_test_password
+          DB_URL: ""
+        run: |
+          php -r '$pdo = new PDO("pgsql:host=127.0.0.1;port=5433;dbname=documind_test", "documind", getenv("DB_PASSWORD")); $pdo->exec("CREATE EXTENSION IF NOT EXISTS vector"); echo "pgvector enabled\n";'
+          php artisan migrate --force
+
       - name: PostgreSQL integration tests
         env:
           DB_CONNECTION: pgsql
