@@ -1,8 +1,17 @@
-
 <script setup>
-import Login from './pages/Login.vue';
-import Register from './pages/Register.vue';
-import Dashboard from './pages/Dashboard.vue';
+import { defineAsyncComponent } from 'vue';
+
+const Login = defineAsyncComponent(
+    () => import('./pages/Login.vue')
+);
+
+const Register = defineAsyncComponent(
+    () => import('./pages/Register.vue')
+);
+
+const Dashboard = defineAsyncComponent(
+    () => import('./pages/Dashboard.vue')
+);
 
 const path = window.location.pathname;
 </script>

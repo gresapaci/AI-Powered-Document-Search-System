@@ -1,8 +1,11 @@
 <script setup>
-import { onMounted, onBeforeUnmount, reactive, ref } from 'vue';
+import { onMounted, onBeforeUnmount, reactive, ref, defineAsyncComponent } from 'vue';
 import { advancedService as api, apiError } from '../../services/advancedService';
 import { documentService } from '../../services/documentService';
-import CitationViewer from './CitationViewer.vue';
+const CitationViewer = defineAsyncComponent(
+    () => import('./CitationViewer.vue')
+);
+
 const props = defineProps({ organizationId: { type: Number, required: true } });
 const emit = defineEmits(['documents']);
 const form = reactive({ q: '', author: '', status: '', ai_status: '', collection_id: '',

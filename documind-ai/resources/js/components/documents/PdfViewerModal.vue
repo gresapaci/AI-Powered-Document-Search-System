@@ -1,6 +1,9 @@
 <script setup>
-import { computed } from 'vue';
-import CitationViewer from '../advanced/CitationViewer.vue';
+import { computed, defineAsyncComponent } from 'vue';
+const CitationViewer = defineAsyncComponent(
+    () => import('../advanced/CitationViewer.vue')
+);
+
 const props = defineProps({
     document: { type: Object, required: true },
     organizationId: { type: Number, required: true },

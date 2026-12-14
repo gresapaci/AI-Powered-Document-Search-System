@@ -5,21 +5,20 @@ import WorkspaceStats from '../components/workspace/WorkspaceStats.vue';
 import QuickActions from '../components/workspace/QuickActions.vue';
 
 import {
-    computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+    computed,
+    onMounted,
+    onBeforeUnmount,
+    ref,
+    watch,
+    defineAsyncComponent,
+} from 'vue';
 import DeleteWorkspaceModal from '../components/workspace/DeleteWorkspaceModal.vue';
 
-import Settings from './Settings.vue';
 import ProfileDropdown from '../components/layout/ProfileDropdown.vue';
 import NavigationIcon from '../components/layout/NavigationIcon.vue';
 import UserAvatar from '../components/common/UserAvatar.vue';
 
-import AiSearch from './AiSearch.vue';
-import AiConversations from './AiConversations.vue';
-import WorkspaceTools from './WorkspaceTools.vue';
 import NotificationBell from '../components/advanced/NotificationBell.vue';
-import Analytics from './Analytics.vue';
-import SearchHistory from './SearchHistory.vue';
-import Documents from './Documents.vue';
 
 import WorkspaceCard from '../components/workspace/WorkspaceCard.vue';
 import WorkspaceModal from '../components/workspace/WorkspaceModal.vue';
@@ -27,9 +26,40 @@ import ToastNotification from '../components/common/ToastNotification.vue';
 
 import api from '../services/api';
 import { organizationService } from '../services/organizationService';
-import Members from './Members.vue';
 
 import { useTheme } from '../composables/useTheme';
+
+const Settings = defineAsyncComponent(
+    () => import('./Settings.vue')
+);
+
+const AiSearch = defineAsyncComponent(
+    () => import('./AiSearch.vue')
+);
+
+const AiConversations = defineAsyncComponent(
+    () => import('./AiConversations.vue')
+);
+
+const WorkspaceTools = defineAsyncComponent(
+    () => import('./WorkspaceTools.vue')
+);
+
+const Analytics = defineAsyncComponent(
+    () => import('./Analytics.vue')
+);
+
+const SearchHistory = defineAsyncComponent(
+    () => import('./SearchHistory.vue')
+);
+
+const Documents = defineAsyncComponent(
+    () => import('./Documents.vue')
+);
+
+const Members = defineAsyncComponent(
+    () => import('./Members.vue')
+);
 
 const { loadThemePreference } = useTheme();
 

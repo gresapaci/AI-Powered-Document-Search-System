@@ -1,9 +1,12 @@
 <script setup>
 import DocumentComparison from '../components/advanced/DocumentComparison.vue';
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, defineAsyncComponent } from 'vue';
 import { advancedService as api, apiError } from '../services/advancedService';
 import CitedAnswer from '../components/advanced/CitedAnswer.vue';
-import CitationViewer from '../components/advanced/CitationViewer.vue';
+const CitationViewer = defineAsyncComponent(
+    () => import('../components/advanced/CitationViewer.vue')
+);
+
 const props = defineProps({ organizationId: { type: Number, required: true } });
 const org = props.organizationId; // Dashboard remounts on workspace change.
 const chats = ref([]), active = ref(null), turns = ref([]), query = ref('');
