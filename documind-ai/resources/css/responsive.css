@@ -47,6 +47,32 @@
         box-shadow: 0 0 40px rgba(0, 0, 0, .35);
     }
 
+    /* Restore the full sidebar look inside the drawer
+       (finalPolish.css styles it as a stacked top bar below 768px). */
+
+    .workspace-layout .workspace-sidebar {
+        padding: 24px 16px;
+        border-right: 1px solid var(--dm-nav-border);
+        border-bottom: none;
+    }
+
+    .workspace-layout .workspace-sidebar .workspace-navigation {
+        display: flex;
+        flex-direction: column;
+        grid-template-columns: none;
+        gap: 5px;
+    }
+
+    .workspace-layout .workspace-sidebar .workspace-navigation button {
+        min-height: 43px;
+        padding: 11px 12px;
+        font-size: 13px;
+    }
+
+    .workspace-layout .workspace-sidebar .dm-navigation-divider {
+        display: block;
+    }
+
     .dm-mobile-nav-overlay {
         display: block;
         position: fixed;
