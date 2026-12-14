@@ -44,3 +44,7 @@ Thumbs.db
 # Temporary AI context exports
 /*-context.txt
 /context-*.txt
+
+# Playwright reports and traces (may contain page content)
+/playwright-report/
+/test-results/
