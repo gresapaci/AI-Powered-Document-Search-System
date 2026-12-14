@@ -1,0 +1,336 @@
+
+/* =========================================
+   Workspace Settings
+========================================= */
+
+.workspace-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+}
+
+.workspace-readonly-notice {
+    margin: 20px 30px 0;
+    padding: 14px 16px;
+    background: #eef2ff;
+    border: 1px solid #e0e7ff;
+    border-radius: 8px;
+    color: #4338ca;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+
+/* =========================================
+   Workspace Logo
+========================================= */
+
+.workspace-logo-editor {
+    padding: 28px 30px;
+    border-bottom: 1px solid #edf0f5;
+}
+
+.workspace-logo-editor h3 {
+    margin: 0 0 8px;
+    color: #172033;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.workspace-logo-editor > p {
+    margin: 0 0 24px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.workspace-logo-content {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.workspace-logo-avatar {
+    width: 90px;
+    height: 90px;
+    background: #e0e7ff;
+    border: 1px solid #c7d2fe;
+    border-radius: 18px;
+    color: #4338ca;
+    font-size: 28px;
+    font-weight: 700;
+}
+
+.workspace-logo-details {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.workspace-logo-details > strong {
+    color: #172033;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+.workspace-logo-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 5px;
+}
+
+.workspace-logo-actions button {
+    font-size: 12px;
+}
+
+.workspace-logo-actions button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+
+/* =========================================
+   Workspace Description
+========================================= */
+
+.workspace-settings .settings-field textarea {
+    display: block;
+    width: 100%;
+    min-height: 110px;
+    padding: 12px 14px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    box-sizing: border-box;
+    color: #172033;
+    font-size: 14px;
+    font-family: inherit;
+    line-height: 1.7;
+    resize: vertical;
+    outline: none;
+}
+
+.workspace-settings .settings-field textarea:focus {
+    border-color: #818cf8;
+    box-shadow: 0 0 0 3px #eef2ff;
+}
+
+.workspace-settings .settings-field textarea:disabled {
+    background: #f8fafc;
+    color: #64748b;
+    cursor: not-allowed;
+}
+
+.workspace-description-help {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 8px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+
+/* =========================================
+   Workspace Information
+========================================= */
+
+.workspace-info-content {
+    padding: 8px 30px 24px;
+}
+
+.workspace-info-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px 0;
+    border-bottom: 1px solid #edf0f5;
+}
+
+.workspace-info-row > span:first-child {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.workspace-info-row > strong {
+    color: #172033;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: right;
+}
+
+.workspace-manage-members {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 16px 12px;
+    margin-top: 18px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    color: #4f46e5;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.workspace-manage-members > span:last-child {
+    margin-left: auto;
+    font-size: 18px;
+}
+
+.workspace-manage-members:hover:not(:disabled) {
+    background: #eef2ff;
+    border-color: #c7d2fe;
+}
+
+.workspace-manage-members:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+
+/* =========================================
+   Danger Zone
+========================================= */
+
+.workspace-danger-panel {
+    border-color: #fecaca;
+}
+
+.workspace-danger-panel .settings-panel-heading {
+    border-bottom-color: #fee2e2;
+}
+
+.workspace-danger-panel .settings-panel-heading h2 {
+    color: #dc2626;
+}
+
+.workspace-danger-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 26px 30px;
+}
+
+.workspace-danger-content > div {
+    min-width: 0;
+}
+
+.workspace-danger-content h3 {
+    margin: 0 0 9px;
+    color: #172033;
+    font-size: 15px;
+}
+
+.workspace-danger-content p {
+    max-width: 470px;
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.workspace-danger-content button {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+
+/* =========================================
+   Workspace Cards
+========================================= */
+
+.organization-icon:has(.workspace-card-logo) {
+    overflow: hidden;
+    padding: 0;
+}
+
+.workspace-card-logo {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+}
+
+.workspace-card-description {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.workspace-settings-empty {
+    padding: 45px 24px;
+    text-align: center;
+}
+
+.workspace-settings-empty h3 {
+    margin-top: 0;
+    color: #172033;
+}
+
+.workspace-settings button:focus-visible {
+    outline: 2px solid #6366f1;
+    outline-offset: 3px;
+}
+
+
+/* =========================================
+   Responsive
+========================================= */
+
+@media (max-width: 700px) {
+
+    .workspace-logo-editor,
+    .workspace-danger-content {
+        padding: 20px;
+    }
+
+    .workspace-info-content {
+        padding: 8px 20px 20px;
+    }
+
+    .workspace-readonly-notice {
+        margin: 20px 20px 0;
+    }
+
+    .workspace-logo-avatar {
+        width: 70px;
+        height: 70px;
+        font-size: 23px;
+    }
+
+    .workspace-logo-content {
+        align-items: flex-start;
+        gap: 16px;
+    }
+
+    .workspace-danger-content {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 400px) {
+
+    .workspace-logo-content {
+        flex-direction: column;
+    }
+
+    .workspace-description-help {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 5px;
+    }
+}

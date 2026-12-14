@@ -6,12 +6,12 @@ export const organizationService = {
         return api.get('/organizations');
     },
 
-    create(data) {
-        return api.post('/organizations', data);
-    },
-
     getById(id) {
         return api.get(`/organizations/${id}`);
+    },
+
+    create(data) {
+        return api.post('/organizations', data);
     },
 
     update(id, data) {
@@ -22,8 +22,35 @@ export const organizationService = {
         return api.delete(`/organizations/${id}`);
     },
 
-    getMembers(id) {
-        return api.get(`/organizations/${id}/members`);
+    getStats(id, config = {}) {
+        return api.get(
+            `/organizations/${id}/stats`,
+            config
+        );
+    },
+
+    uploadLogo(id, file) {
+        const formData = new FormData();
+
+        formData.append('logo', file);
+
+        return api.post(
+            `/organizations/${id}/logo`,
+            formData
+        );
+    },
+
+    removeLogo(id) {
+        return api.delete(
+            `/organizations/${id}/logo`
+        );
+    },
+
+    getMembers(id, config = {}) {
+        return api.get(
+            `/organizations/${id}/members`,
+            config
+        );
     },
 
     addMember(id, data) {
@@ -33,10 +60,17 @@ export const organizationService = {
         );
     },
 
-    updateRole(id, userId, role) {
+    updateMemberRole(organizationId, userId, data) {
         return api.patch(
-            `/organizations/${id}/members/${userId}`,
-            { role }
+            `/organizations/${organizationId}/members/${userId}`,
+            data
         );
     },
+
+    removeMember(organizationId, userId) {
+        return api.delete(
+            `/organizations/${organizationId}/members/${userId}`
+        );
+    },
+
 };

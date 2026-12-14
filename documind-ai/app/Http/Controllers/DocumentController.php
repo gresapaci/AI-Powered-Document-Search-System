@@ -6,6 +6,7 @@ use App\Jobs\ProcessDocument;
 use App\Models\Document;
 use App\Models\Organization;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -92,26 +93,43 @@ class DocumentController extends Controller
         }
 
         try {
-            $document = $organization->documents()->create([
-                'uploaded_by' => $request->user()->id,
+            $document = DB::transaction(function () use (
+                $organization,
+                $request,
+                $validated,
+                $file,
+                $path
+            ) {
+                $workspace = Organization::query()
+                    ->lockForUpdate()
+                    ->findOrFail($organization->id);
 
-                'title' => $validated['title']
-                    ?? pathinfo(
-                        $file->getClientOriginalName(),
-                        PATHINFO_FILENAME
-                    ),
+                Gate::authorize(
+                    'uploadDocuments',
+                    $workspace
+                );
 
-                'original_name' => $file->getClientOriginalName(),
+                return $workspace->documents()->create([
+                    'uploaded_by' => $request->user()->id,
 
-                'file_path' => $path,
-                'mime_type' => $file->getMimeType(),
-                'file_size' => $file->getSize(),
-                'author' => $validated['author'] ?? null,
+                    'title' => $validated['title']
+                        ?? pathinfo(
+                            $file->getClientOriginalName(),
+                            PATHINFO_FILENAME
+                        ),
 
-                'document_date' => $validated['document_date'] ?? null,
+                    'original_name' => $file->getClientOriginalName(),
 
-                'status' => 'pending',
-            ]);
+                    'file_path' => $path,
+                    'mime_type' => $file->getMimeType(),
+                    'file_size' => $file->getSize(),
+                    'author' => $validated['author'] ?? null,
+
+                    'document_date' => $validated['document_date'] ?? null,
+
+                    'status' => 'pending',
+                ]);
+            });
         } catch (Throwable $exception) {
 
             Storage::disk('local')->delete($path);
@@ -146,6 +164,63 @@ class DocumentController extends Controller
         );
 
         return response()->json($document);
+    }
+
+    public function update(
+        Request $request,
+        Organization $organization,
+        Document $document
+    ) {
+        Gate::authorize('updateDocuments', $organization);
+
+        $this->ensureBelongsToOrganization(
+            $organization,
+            $document
+        );
+
+        $validated = $request->validate([
+            'title' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+            'author' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+            'document_date' => [
+                'nullable',
+                'date_format:Y-m-d',
+            ],
+        ]);
+
+        $updatedDocument = DB::transaction(
+            function () use (
+                $organization,
+                $document,
+                $validated
+            ) {
+                $workspace = Organization::query()
+                    ->lockForUpdate()
+                    ->findOrFail($organization->id);
+
+                Gate::authorize(
+                    'updateDocuments',
+                    $workspace
+                );
+
+                $record = $workspace->documents()
+                    ->lockForUpdate()
+                    ->findOrFail($document->id);
+
+                $record->update($validated);
+
+                return $record->fresh();
+            }
+        );
+
+        return response()->json($updatedDocument);
     }
 
     public function download(

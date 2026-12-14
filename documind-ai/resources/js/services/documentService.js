@@ -8,6 +8,12 @@ export const documentService = {
         );
     },
 
+    getById(organizationId, documentId) {
+        return api.get(
+            `/organizations/${organizationId}/documents/${documentId}`
+        );
+    },
+
     upload(organizationId, formData, onProgress) {
         return api.post(
             `/organizations/${organizationId}/documents`,
@@ -15,6 +21,13 @@ export const documentService = {
             {
                 onUploadProgress: onProgress,
             }
+        );
+    },
+
+    update(organizationId, documentId, data) {
+        return api.patch(
+            `/organizations/${organizationId}/documents/${documentId}`,
+            data
         );
     },
 
@@ -27,4 +40,5 @@ export const documentService = {
     downloadUrl(organizationId, documentId) {
         return `/organizations/${organizationId}/documents/${documentId}/download`;
     },
+
 };

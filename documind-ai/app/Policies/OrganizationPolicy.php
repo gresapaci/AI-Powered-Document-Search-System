@@ -50,6 +50,13 @@ class OrganizationPolicy
         return $organization->roleFor($user) === 'owner';
     }
 
+    public function removeMember(
+        User $user,
+        Organization $organization
+    ): bool {
+        return $organization->roleFor($user) === 'owner';
+    }
+
     public function uploadDocuments(
         User $user,
         Organization $organization
@@ -62,6 +69,17 @@ class OrganizationPolicy
     }
 
     public function deleteDocuments(
+        User $user,
+        Organization $organization
+    ): bool {
+        return in_array(
+            $organization->roleFor($user),
+            ['owner', 'admin'],
+            true
+        );
+    }
+
+    public function updateDocuments(
         User $user,
         Organization $organization
     ): bool {

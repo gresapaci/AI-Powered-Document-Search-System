@@ -1,0 +1,448 @@
+/* =========================================
+   Document Modals — Theme Tokens
+========================================= */
+
+.dm-document-modal-overlay {
+    --dd-surface: #ffffff;
+    --dd-input: #ffffff;
+    --dd-soft: #f8fafc;
+    --dd-hover: #f1f5f9;
+    --dd-border: #e2e8f0;
+    --dd-text: #172033;
+    --dd-secondary: #64748b;
+    --dd-accent: #4f46e5;
+    --dd-accent-bg: #eef2ff;
+    --dd-danger: #dc2626;
+}
+
+html[data-theme="dark"] .dm-document-modal-overlay {
+    --dd-surface: #19191C;
+    --dd-input: #141416;
+    --dd-soft: #111113;
+    --dd-hover: #222225;
+    --dd-border: #2C2C30;
+    --dd-text: #FAFAFA;
+    --dd-secondary: #A1A1AA;
+    --dd-accent: #818CF8;
+    --dd-accent-bg: #27272A;
+    --dd-danger: #F87171;
+}
+
+
+/* =========================================
+   Modal Container
+========================================= */
+
+.dm-document-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, .55);
+    backdrop-filter: blur(4px);
+}
+
+.dm-document-modal {
+    display: flex;
+    flex-direction: column;
+    width: 650px;
+    max-width: 100%;
+    max-height: calc(100dvh - 48px);
+    background: var(--dd-surface);
+    border: 1px solid var(--dd-border);
+    border-radius: 16px;
+    color: var(--dd-text);
+    overflow: hidden;
+    box-sizing: border-box;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .25);
+}
+
+.dm-document-edit-modal {
+    width: 490px;
+}
+
+.dm-document-edit-modal > form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+
+/* =========================================
+   Modal Header
+========================================= */
+
+.dm-document-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-shrink: 0;
+    padding: 24px;
+    border-bottom: 1px solid var(--dd-border);
+}
+
+.dm-document-modal-heading {
+    flex: 1;
+    min-width: 0;
+}
+
+.dm-document-modal-heading h2 {
+    margin: 0 0 7px;
+    color: var(--dd-text);
+    font-size: 20px;
+    font-weight: 650;
+}
+
+.dm-document-modal-heading p {
+    margin: 0;
+    color: var(--dd-secondary);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.dm-document-modal-icon,
+.dm-document-edit-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+}
+
+.dm-document-edit-icon {
+    background: var(--dd-accent-bg);
+    color: var(--dd-accent);
+}
+
+.dm-document-modal-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--dd-secondary);
+    font-size: 24px;
+    cursor: pointer;
+}
+
+.dm-document-modal-close:hover {
+    background: var(--dd-hover);
+}
+
+
+/* =========================================
+   Modal Body
+========================================= */
+
+.dm-document-modal-body {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 24px;
+}
+
+.dm-document-summary {
+    margin-bottom: 24px;
+}
+
+.dm-document-summary h3 {
+    margin: 0 0 9px;
+    color: var(--dd-text);
+    font-size: 17px;
+    overflow-wrap: anywhere;
+}
+
+.dm-document-summary p {
+    margin: 0 0 14px;
+    color: var(--dd-secondary);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.dm-document-statuses {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+
+/* =========================================
+   Document Metrics
+========================================= */
+
+.dm-document-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 28px;
+}
+
+.dm-document-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 15px;
+    background: var(--dd-soft);
+    border: 1px solid var(--dd-border);
+    border-radius: 10px;
+}
+
+.dm-document-metric span {
+    color: var(--dd-secondary);
+    font-size: 11px;
+}
+
+.dm-document-metric strong {
+    color: var(--dd-text);
+    font-size: 19px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================
+   Document Information
+========================================= */
+
+.dm-document-info-section {
+    margin-bottom: 24px;
+}
+
+.dm-document-info-section:last-child {
+    margin-bottom: 0;
+}
+
+.dm-document-info-section h3 {
+    margin: 0 0 12px;
+    color: var(--dd-text);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.dm-document-info-row {
+    display: grid;
+    grid-template-columns: minmax(110px, 1fr) minmax(0, 1.6fr);
+    gap: 20px;
+    align-items: start;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--dd-border);
+}
+
+.dm-document-info-row > span {
+    color: var(--dd-secondary);
+    font-size: 12px;
+}
+
+.dm-document-info-row > strong {
+    color: var(--dd-text);
+    font-size: 12px;
+    font-weight: 500;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================
+   Edit Metadata Form
+========================================= */
+
+.dm-document-edit-note {
+    padding: 15px;
+    margin-bottom: 24px;
+    background: var(--dd-soft);
+    border: 1px solid var(--dd-border);
+    border-radius: 9px;
+}
+
+.dm-document-edit-note strong {
+    color: var(--dd-text);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.dm-document-edit-note p {
+    margin: 8px 0 0;
+    color: var(--dd-secondary);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.dm-document-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.dm-document-form-field label {
+    color: var(--dd-text);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.dm-document-form-field input {
+    width: 100%;
+    min-height: 44px;
+    padding: 12px 14px;
+    background: var(--dd-input);
+    border: 1px solid var(--dd-border);
+    border-radius: 8px;
+    box-sizing: border-box;
+    color: var(--dd-text);
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+}
+
+.dm-document-form-field input:focus {
+    border-color: #6366F1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, .13);
+}
+
+.dm-document-form-field input::placeholder {
+    color: var(--dd-secondary);
+}
+
+.dm-document-field-error {
+    color: var(--dd-danger);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+
+/* =========================================
+   Footer
+========================================= */
+
+.dm-document-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    gap: 10px;
+    padding: 20px 24px;
+    border-top: 1px solid var(--dd-border);
+}
+
+.dm-document-modal-footer .secondary-button,
+.dm-document-download-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 11px 15px;
+    background: var(--dd-input);
+    border: 1px solid var(--dd-border);
+    border-radius: 8px;
+    color: var(--dd-text);
+    font-family: inherit;
+    font-size: 13px;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.dm-document-download-button:hover {
+    background: var(--dd-hover);
+}
+
+.dm-document-modal button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.dm-document-modal button:focus-visible,
+.dm-document-download-button:focus-visible {
+    outline: 2px solid #6366F1;
+    outline-offset: 3px;
+}
+
+
+/* =========================================
+   Document Table Improvements
+========================================= */
+
+.document-title-button {
+    display: block;
+    max-width: 280px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--ad-text, #172033);
+    font-size: inherit;
+    font-family: inherit;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.document-title-button:hover {
+    color: var(--ad-accent, #4f46e5);
+    text-decoration: underline;
+}
+
+.document-original-filename {
+    display: block;
+    max-width: 280px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.document-table td:nth-child(2) {
+    white-space: nowrap;
+}
+
+.document-actions .document-details-action,
+.document-actions .document-edit-action {
+    color: var(--ad-accent, #4f46e5);
+}
+
+
+/* =========================================
+   Responsive
+========================================= */
+
+@media (max-width: 600px) {
+
+    .dm-document-modal-overlay {
+        padding: 12px;
+    }
+
+    .dm-document-modal {
+        max-height: calc(100dvh - 24px);
+    }
+
+    .dm-document-modal-header,
+    .dm-document-modal-body,
+    .dm-document-modal-footer {
+        padding: 18px;
+    }
+
+    .dm-document-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dm-document-info-row {
+        gap: 12px;
+    }
+
+    .document-title-button,
+    .document-original-filename {
+        max-width: 210px;
+    }
+}

@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -11,9 +10,12 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'profile_photo_path'])]
 class User extends Authenticatable
 {
+    /** @use HasFactory<UserFactory> */
+    use HasFactory, Notifiable;
+
     public function organizations()
     {
         return $this->belongsToMany(Organization::class)
@@ -21,14 +23,22 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
-    /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    public function profilePhotoUrl(): ?string
+    {
+        if (! $this->profile_photo_path) {
+            return null;
+        }
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+        return route(
+            'profile-photo.show',
+            [
+                'user' => $this->id,
+                'v' => basename($this->profile_photo_path),
+            ],
+            false
+        );
+    }
+
     protected function casts(): array
     {
         return [

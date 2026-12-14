@@ -1,29 +1,77 @@
+
 <script setup>
+
+import WorkspaceStats from '../components/workspace/WorkspaceStats.vue';
+import QuickActions from '../components/workspace/QuickActions.vue';
+
+import { computed, onMounted, ref, watch } from 'vue';
+import DeleteWorkspaceModal from '../components/workspace/DeleteWorkspaceModal.vue';
+
+import Settings from './Settings.vue';
+import ProfileDropdown from '../components/layout/ProfileDropdown.vue';
+
 import AiSearch from './AiSearch.vue';
 import Analytics from './Analytics.vue';
 import SearchHistory from './SearchHistory.vue';
 import Documents from './Documents.vue';
-import { computed, onMounted, ref, watch } from 'vue';
+
+import WorkspaceCard from '../components/workspace/WorkspaceCard.vue';
+import WorkspaceModal from '../components/workspace/WorkspaceModal.vue';
+import ToastNotification from '../components/common/ToastNotification.vue';
+
 import api from '../services/api';
 import { organizationService } from '../services/organizationService';
+import Members from './Members.vue';
+
+import { useTheme } from '../composables/useTheme';
+
+const { loadThemePreference } = useTheme();
 
 const activePage = ref('overview');
 const historyQuestion = ref('');
-
-function askAgainFromHistory(question) {
-
-    historyQuestion.value = question;
-
-    activePage.value = 'ai-search';
-}
+const autoOpenUpload = ref(false);
+const settingsTab = ref('profile');
+const workspaceSettingsBusy = ref(false);
 
 const user = ref(null);
 const organizations = ref([]);
 const selectedId = ref(null);
-const organizationName = ref('');
+
 const showModal = ref(false);
+const editingOrganization = ref(null);
+
+const deletingOrganization = ref(null);
+const deleteLoading = ref(false);
+const deleteError = ref('');
+
 const loading = ref(false);
+const initialLoading = ref(true);
 const error = ref('');
+const modalError = ref('');
+
+const toast = ref({
+    message: '',
+    type: 'success',
+});
+
+const navigation = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'documents', label: 'Documents' },
+    { id: 'ai-search', label: 'AI Search' },
+    { id: 'history', label: 'Search History' },
+    { id: 'analytics', label: 'Analytics' },
+    { id: 'members', label: 'Members' },
+];
+
+const pageTitles = {
+    overview: 'Workspace Overview',
+    documents: 'Documents',
+    'ai-search': 'AI Search',
+    history: 'Search History',
+    analytics: 'Analytics',
+    members: 'Team Members',
+    settings: 'Settings',
+};
 
 const currentOrganization = computed(() =>
     organizations.value.find(
@@ -31,7 +79,92 @@ const currentOrganization = computed(() =>
     )
 );
 
-const loadOrganizations = async () => {
+const canUploadDocuments = computed(() =>
+    ['owner', 'admin', 'member'].includes(
+        currentOrganization.value?.pivot?.role
+    )
+);
+
+const pageTitle = computed(() =>
+    pageTitles[activePage.value] || 'Workspace Overview'
+);
+
+function notify(message, type = 'success') {
+    toast.value = { message, type };
+}
+
+function navigate(page) {
+
+    if (workspaceSettingsBusy.value) {
+        return;
+    }
+
+    if (
+        !['overview', 'settings'].includes(page)
+        && !currentOrganization.value
+    ) {
+        return;
+    }
+
+    if (page === 'settings' && !user.value) {
+        return;
+    }
+
+    autoOpenUpload.value = false;
+
+    if (page === 'ai-search') {
+        historyQuestion.value = '';
+    }
+
+    activePage.value = page;
+}
+
+function openSettings(tab = 'profile') {
+
+    if (workspaceSettingsBusy.value) {
+        return;
+    }
+
+    settingsTab.value = tab;
+
+    navigate('settings');
+}
+
+function handleProfileUpdated(updatedUser) {
+    user.value = updatedUser;
+}
+
+function handleWorkspaceUpdated(updatedOrganization) {
+
+    organizations.value = organizations.value.map(org =>
+        org.id === updatedOrganization.id
+            ? {
+                ...org,
+                ...updatedOrganization,
+                pivot: org.pivot,
+            }
+            : org
+    );
+}
+
+function openUploadFromOverview() {
+    if (
+        !currentOrganization.value ||
+        !canUploadDocuments.value
+    ) {
+        return;
+    }
+
+    autoOpenUpload.value = true;
+    activePage.value = 'documents';
+}
+
+function askAgainFromHistory(question) {
+    historyQuestion.value = question;
+    activePage.value = 'ai-search';
+}
+
+async function loadOrganizations() {
     const response = await organizationService.getAll();
 
     organizations.value = response.data;
@@ -49,67 +182,276 @@ const loadOrganizations = async () => {
             ? savedId
             : organizations.value[0]?.id ?? null;
     }
-};
+
+    if (!selectedId.value && activePage.value !== 'settings') {
+        activePage.value = 'overview';
+    }
+}
 
 watch(selectedId, (id) => {
     if (!user.value) return;
 
+    historyQuestion.value = '';
+    autoOpenUpload.value = false;
+
+    const key = `workspace_${user.value.id}`;
+
     if (id !== null) {
-        localStorage.setItem(
-            `workspace_${user.value.id}`,
-            String(id)
-        );
+        localStorage.setItem(key, String(id));
+    } else {
+        localStorage.removeItem(key);
+
+        if (activePage.value !== 'settings') {
+            activePage.value = 'overview';
+        }
     }
 });
 
 onMounted(async () => {
     try {
         const response = await api.get('/auth/user');
+
         user.value = response.data;
 
-        await loadOrganizations();
+await loadThemePreference();
+
+await loadOrganizations();
 
     } catch (err) {
         if (err.response?.status === 401) {
             window.location.href = '/login';
         } else {
-            error.value = 'Unable to load workspace.';
+            error.value = 'Unable to load workspaces.';
         }
+    } finally {
+        initialLoading.value = false;
     }
 });
 
-const createOrganization = async () => {
+function openWorkspace(id) {
+    selectedId.value = id;
+    activePage.value = 'overview';
+}
+
+function openCreateModal() {
+    editingOrganization.value = null;
+    modalError.value = '';
+    showModal.value = true;
+}
+
+function openEditModal(organization) {
+    if (!['owner', 'admin'].includes(
+        organization.pivot?.role
+    )) {
+        return;
+    }
+
+    editingOrganization.value = organization;
+    modalError.value = '';
+    showModal.value = true;
+}
+
+function closeModal() {
+    if (loading.value) return;
+
+    showModal.value = false;
+    editingOrganization.value = null;
+    modalError.value = '';
+}
+
+async function saveOrganization(data) {
+    if (loading.value) return;
+
     loading.value = true;
-    error.value = '';
+    modalError.value = '';
+
+    const target = editingOrganization.value;
+    let savedId = null;
 
     try {
-        const response = await organizationService.create({
-            name: organizationName.value
-        });
+        if (target) {
+            const response = await organizationService.update(
+                target.id,
+                data
+            );
 
-        showModal.value = false;
-        organizationName.value = '';
+            organizations.value = organizations.value.map(org =>
+                org.id === target.id
+                    ? {
+                        ...org,
+                        ...response.data,
+                        pivot: org.pivot,
+                    }
+                    : org
+            );
 
-        await loadOrganizations();
+        } else {
+            const response = await organizationService.create(data);
 
-        selectedId.value = response.data.id;
+            savedId = response.data.id;
+
+            organizations.value.push({
+                ...response.data,
+                pivot: { role: 'owner' },
+            });
+
+            selectedId.value = savedId;
+        }
 
     } catch (err) {
-        error.value = err.response?.data?.message
-            || 'Unable to create workspace.';
-    } finally {
-        loading.value = false;
-    }
-};
 
-const logout = async () => {
+        const status = err.response?.status;
+
+        if (status === 422) {
+            modalError.value =
+                err.response.data.errors?.name?.[0]
+                || 'Please enter a valid workspace name.';
+        } else if (status === 403) {
+            modalError.value =
+                'You do not have permission to perform this action.';
+        } else {
+            modalError.value =
+                'Unable to save workspace. Please try again.';
+        }
+
+        loading.value = false;
+        return;
+    }
+
+    loading.value = false;
+    closeModal();
+
+    notify(
+        target
+            ? 'Workspace updated successfully.'
+            : 'Workspace created successfully.'
+    );
+
+    try {
+        await loadOrganizations();
+
+        if (
+            savedId &&
+            organizations.value.some(org => org.id === savedId)
+        ) {
+            selectedId.value = savedId;
+        }
+    } catch {
+        notify(
+            'Workspace saved, but the list could not be refreshed.',
+            'error'
+        );
+    }
+}
+
+
+function openDeleteModal(organization) {
+
+    if (organization.pivot?.role !== 'owner') {
+        return;
+    }
+
+    deletingOrganization.value = organization;
+    deleteError.value = '';
+}
+
+function closeDeleteModal() {
+
+    if (deleteLoading.value) return;
+
+    deletingOrganization.value = null;
+    deleteError.value = '';
+}
+
+async function confirmDeleteWorkspace() {
+
+    if (
+        !deletingOrganization.value
+        || deleteLoading.value
+    ) {
+        return;
+    }
+
+    const target = deletingOrganization.value;
+
+    deleteLoading.value = true;
+    deleteError.value = '';
+
+    try {
+
+        const response = await organizationService.remove(
+            target.id
+        );
+
+        organizations.value = organizations.value.filter(
+            org => org.id !== target.id
+        );
+
+        if (selectedId.value === target.id) {
+
+            selectedId.value =
+                organizations.value[0]?.id ?? null;
+
+            activePage.value = 'overview';
+            historyQuestion.value = '';
+        }
+
+        deletingOrganization.value = null;
+
+        if (response.data?.cleanup_pending) {
+
+            notify(
+                'Workspace deleted, but file cleanup requires attention.',
+                'error'
+            );
+
+        } else {
+
+            notify(
+                'Workspace deleted successfully.'
+            );
+        }
+
+    } catch (err) {
+
+        const status = err.response?.status;
+
+        if (status === 409) {
+
+            deleteError.value =
+                'Some documents are still being processed. Please try again later.';
+
+        } else if (status === 403) {
+
+            deleteError.value =
+                'You do not have permission to delete this workspace.';
+
+        } else if (status === 404) {
+
+            deleteError.value =
+                'This workspace no longer exists. Please refresh the page.';
+
+        } else {
+
+            deleteError.value =
+                'Unable to delete workspace. Please try again.';
+        }
+
+    } finally {
+
+        deleteLoading.value = false;
+    }
+}
+
+
+async function logout() {
     try {
         await api.post('/logout');
         window.location.href = '/login';
     } catch {
-        error.value = 'Unable to sign out.';
+        notify('Unable to sign out. Please try again.', 'error');
     }
-};
+}
 </script>
 
 <template>
@@ -123,9 +465,15 @@ const logout = async () => {
             </div>
 
             <div class="workspace-selector">
-                <label>Current workspace</label>
+                <label for="current-workspace">
+                    Current workspace
+                </label>
 
-                <select v-model="selectedId">
+                <select
+                    id="current-workspace"
+                    v-model="selectedId"
+                    :disabled="initialLoading || workspaceSettingsBusy"
+                >
                     <option :value="null" disabled>
                         Select workspace
                     </option>
@@ -143,53 +491,44 @@ const logout = async () => {
             <span class="sidebar-label">WORKSPACE</span>
 
             <nav class="workspace-navigation">
+
+                <button
+                    v-for="item in navigation"
+                    :key="item.id"
+                    type="button"
+                    :class="{ active: activePage === item.id }"
+                    :disabled="
+                        item.id !== 'overview' &&
+                        !currentOrganization
+                    "
+                    @click="navigate(item.id)"
+                >
+                    {{ item.label }}
+                </button>
+
                 
-<button
-    :class="{ active: activePage === 'overview' }"
-    @click="activePage = 'overview'"
->
-    Overview
-</button>
-
-<button
-    :class="{ active: activePage === 'documents' }"
-    :disabled="!currentOrganization"
-    @click="activePage = 'documents'"
->
-    Documents
-</button>
 
                 <button
-    :class="{ active: activePage === 'ai-search' }"
-    :disabled="!currentOrganization"
-    @click="historyQuestion = ''; activePage = 'ai-search'"
->
-    AI Search
-</button>
-                <button
                     type="button"
-                    :class="{ active: activePage === 'history' }"
-                    :disabled="!currentOrganization"
-                    @click="activePage = 'history'"
+                    :class="{ active: activePage === 'settings' }"
+                    :disabled="initialLoading || !user"
+                    @click="openSettings('profile')"
                 >
-                    Search History
+                    Settings
                 </button>
-                <button
-                    type="button"
-                    :class="{ active: activePage === 'analytics' }"
-                    :disabled="!currentOrganization"
-                    @click="activePage = 'analytics'"
-                >
-                    Analytics
-                </button>
-                <button disabled>Members</button>
-                <button disabled>Settings</button>
+
             </nav>
 
             <div class="sidebar-bottom">
                 <strong>{{ user?.name }}</strong>
                 <small>{{ user?.email }}</small>
-                <button @click="logout">Sign out</button>
+
+                <button
+                    type="button"
+                    @click="logout"
+                >
+                    Sign out
+                </button>
             </div>
 
         </aside>
@@ -197,25 +536,32 @@ const logout = async () => {
         <main class="workspace-main">
 
             <header class="workspace-header">
-               <span>
-    {{
-        activePage === 'overview'
-            ? 'Workspace Overview'
-            : activePage === 'documents'
-                ? 'Documents'
-                : activePage === 'history'
-                    ? 'Search History'
-                    : activePage === 'analytics'
-                        ? 'Analytics'
-                        : 'AI Search'
-    }}
-</span>
-                <div class="user-avatar">
-                    {{ user?.name?.charAt(0) || '?' }}
-                </div>
+
+                <span>{{ pageTitle }}</span>
+
+                <ProfileDropdown
+    v-if="user"
+    :user="user"
+    @profile="openSettings('profile')"
+    @security="openSettings('security')"
+    @appearance="openSettings('appearance')"
+    @logout="logout"
+/>
             </header>
 
-            <section v-if="activePage === 'overview'" class="workspace-content">
+            <section
+                v-if="initialLoading"
+                class="workspace-content"
+            >
+                <div class="workspace-loading">
+                    Loading workspaces...
+                </div>
+            </section>
+
+            <section
+                v-else-if="activePage === 'overview'"
+                class="workspace-content"
+            >
 
                 <h1>Welcome, {{ user?.name }}</h1>
 
@@ -224,40 +570,53 @@ const logout = async () => {
                     in one place.
                 </p>
 
-                <p v-if="error && !showModal" class="workspace-error">
+                <p
+                    v-if="error"
+                    class="workspace-error"
+                    role="alert"
+                >
                     {{ error }}
                 </p>
 
-                <div class="workspace-stats">
+               
+<template v-if="currentOrganization">
 
-                    <div class="stat-card">
-                        <span>Organizations</span>
-                        <h2>{{ organizations.length }}</h2>
-                    </div>
+    <WorkspaceStats
+        :key="currentOrganization.id"
+        :organization-id="Number(currentOrganization.id)"
+        :organization-name="currentOrganization.name"
+    />
 
-                    <div class="stat-card">
-                        <span>Current workspace</span>
-                        <h3>
-                            {{ currentOrganization?.name || 'None' }}
-                        </h3>
-                    </div>
+    <QuickActions
+        :can-upload="canUploadDocuments"
+        @upload="openUploadFromOverview"
+        @ask-ai="navigate('ai-search')"
+        @analytics="navigate('analytics')"
+    />
 
-                    <div class="stat-card">
-                        <span>Your role</span>
-                        <h3 class="capitalize">
-                            {{ currentOrganization?.pivot?.role || 'None' }}
-                        </h3>
-                    </div>
+</template>
 
-                </div>
+<div
+    v-else
+    class="overview-no-workspace"
+>
+    <h3>Welcome to DocuMind AI</h3>
+
+    <p class="muted">
+        Create your first workspace to start
+        managing documents and asking AI questions.
+    </p>
+</div>
+
 
                 <div class="section-heading">
 
                     <h2>Your Workspaces</h2>
 
                     <button
+                        type="button"
                         class="primary-button"
-                        @click="error = ''; showModal = true"
+                        @click="openCreateModal"
                     >
                         + Create workspace
                     </button>
@@ -266,43 +625,20 @@ const logout = async () => {
 
                 <div class="organization-grid">
 
-                    <div
-                        v-for="org in organizations"
-                        :key="org.id"
-                        class="organization-card"
-                        :class="{ selected: selectedId === org.id }"
-                    >
-
-                        <div class="organization-card-top">
-
-                            <div class="organization-icon">
-                                {{ org.name.charAt(0).toUpperCase() }}
-                            </div>
-
-                            <span class="role-badge">
-                                {{ org.pivot.role }}
-                            </span>
-
-                        </div>
-
-                        <h3>{{ org.name }}</h3>
-
-                        <p class="muted">Organization workspace</p>
-
-                        <button
-                            class="text-button"
-                            @click="selectedId = org.id"
-                        >
-                            {{ selectedId === org.id
-                                ? 'Current workspace'
-                                : 'Open workspace' }}
-                        </button>
-
-                    </div>
+                   <WorkspaceCard
+    v-for="org in organizations"
+    :key="org.id"
+    :organization="org"
+    :selected="selectedId === org.id"
+    @open="openWorkspace"
+    @edit="openEditModal"
+    @delete="openDeleteModal"
+/>
 
                     <button
+                        type="button"
                         class="new-organization"
-                        @click="error = ''; showModal = true"
+                        @click="openCreateModal"
                     >
                         <span>+</span>
                         Create a new workspace
@@ -312,103 +648,94 @@ const logout = async () => {
 
             </section>
 
-
-
+           
 <Documents
     v-else-if="
-        activePage === 'documents'
-        && currentOrganization
+        activePage === 'documents' &&
+        currentOrganization
     "
     :key="'documents-' + currentOrganization.id"
     :organization-id="currentOrganization.id"
     :role="currentOrganization.pivot.role"
+    :auto-open-upload="autoOpenUpload"
 />
 
-<AiSearch
+
+            <AiSearch
+                v-else-if="
+                    activePage === 'ai-search' &&
+                    currentOrganization
+                "
+                :key="'ai-search-' + currentOrganization.id"
+                :organization-id="currentOrganization.id"
+                :initial-question="historyQuestion"
+                @question-loaded="historyQuestion = ''"
+            />
+
+            <SearchHistory
+                v-else-if="activePage === 'history' && selectedId"
+                :key="'history-' + selectedId"
+                :organization-id="Number(selectedId)"
+                @ask-again="askAgainFromHistory"
+            />
+
+            <Analytics
+                v-else-if="activePage === 'analytics' && selectedId"
+                :key="'analytics-' + selectedId"
+                :organization-id="Number(selectedId)"
+            />
+
+            <Members
     v-else-if="
-        activePage === 'ai-search'
-        && currentOrganization
+        activePage === 'members' &&
+        currentOrganization &&
+        user
     "
-    :key="'ai-search-' + currentOrganization.id"
-    :organization-id="currentOrganization.id"
-    :initial-question="historyQuestion"
-    @question-loaded="historyQuestion = ''"
+    :key="'members-' + currentOrganization.id"
+    :organization-id="Number(currentOrganization.id)"
+    :organization-name="currentOrganization.name"
+    :current-role="currentOrganization.pivot.role"
+    :current-user-id="Number(user.id)"
 />
 
-<SearchHistory
-    v-else-if="activePage === 'history' && selectedId"
-    :key="'history-' + selectedId"
-    :organization-id="Number(selectedId)"
-    @ask-again="askAgainFromHistory"
+           <Settings
+    v-else-if="activePage === 'settings' && user"
+    :key="'settings-' + user.id + '-' + settingsTab"
+    :user="user"
+    :initial-tab="settingsTab"
+    :organization="currentOrganization || null"
+    @profile-updated="handleProfileUpdated"
+    @workspace-updated="handleWorkspaceUpdated"
+    @delete-workspace="openDeleteModal"
+    @manage-members="navigate('members')"
+    @workspace-busy="workspaceSettingsBusy = $event"
 />
-
-<Analytics
-    v-else-if="activePage === 'analytics' && selectedId"
-    :key="'analytics-' + selectedId"
-    :organization-id="Number(selectedId)"
-/>
-
-
 
         </main>
 
-        <div
+        <WorkspaceModal
             v-if="showModal"
-            class="modal-overlay"
-            @click.self="showModal = false"
-        >
+            :organization="editingOrganization"
+            :loading="loading"
+            :error="modalError"
+            @close="closeModal"
+            @submit="saveOrganization"
+        />
 
-            <div class="workspace-modal">
+        <DeleteWorkspaceModal
+    v-if="deletingOrganization"
+    :organization="deletingOrganization"
+    :loading="deleteLoading"
+    :error="deleteError"
+    @close="closeDeleteModal"
+    @confirm="confirmDeleteWorkspace"
+/>
 
-                <h2>Create workspace</h2>
-
-                <p class="muted">
-                    Create an organization to manage your documents.
-                </p>
-
-                <form @submit.prevent="createOrganization">
-
-                    <label>Organization name</label>
-
-                    <input
-                        v-model.trim="organizationName"
-                        placeholder="e.g. Acme Company"
-                        maxlength="255"
-                        required
-                    />
-
-                    <p v-if="error" class="workspace-error">
-                        {{ error }}
-                    </p>
-
-                    <div class="modal-actions">
-
-                        <button
-                            type="button"
-                            class="secondary-button"
-                            :disabled="loading"
-                            @click="showModal = false"
-                        >
-                            Cancel
-                        </button>
-
-                        <button
-                            type="submit"
-                            class="primary-button"
-                            :disabled="loading"
-                        >
-                            {{ loading
-                                ? 'Creating...'
-                                : 'Create workspace' }}
-                        </button>
-
-                    </div>
-
-                </form>
-
-            </div>
-
-        </div>
+        <ToastNotification
+            :message="toast.message"
+            :type="toast.type"
+            @close="toast.message = ''"
+        />
 
     </div>
 </template>

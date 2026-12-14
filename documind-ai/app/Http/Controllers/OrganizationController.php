@@ -7,6 +7,9 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Throwable;
 
 class OrganizationController extends Controller
 {
@@ -64,31 +67,142 @@ class OrganizationController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'description' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:1000',
+            ],
         ]);
 
-        $organization->update($validated);
+        $workspace = DB::transaction(
+            function () use ($organization, $validated) {
 
-        return response()->json($organization);
+                $workspace = Organization::query()
+                    ->lockForUpdate()
+                    ->findOrFail($organization->id);
+
+                Gate::authorize('update', $workspace);
+
+                $workspace->update($validated);
+
+                return $workspace;
+            }
+        );
+
+        return response()->json($workspace);
     }
 
     public function destroy(Organization $organization)
     {
         Gate::authorize('delete', $organization);
 
-        $organization->delete();
+        $paths = DB::transaction(function () use ($organization) {
+
+            $workspace = Organization::query()
+                ->lockForUpdate()
+                ->findOrFail($organization->id);
+
+            Gate::authorize('delete', $workspace);
+
+            $documents = $workspace->documents()
+                ->lockForUpdate()
+                ->get();
+
+            $hasActiveDocuments = $documents->contains(
+                fn ($document) => in_array(
+                    $document->status,
+                    ['pending', 'processing'],
+                    true
+                )
+                    || (
+                        $document->status === 'ready'
+                        && in_array(
+                            $document->embedding_status,
+                            ['pending', 'processing'],
+                            true
+                        )
+                    )
+            );
+
+            abort_if(
+                $hasActiveDocuments,
+                409,
+                'This workspace contains documents that are still being processed.'
+            );
+
+            $paths = $documents
+                ->pluck('file_path')
+                ->push($workspace->logo_path)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            $workspace->delete();
+
+            return $paths;
+        });
+
+        $cleanupFailed = false;
+
+        foreach ($paths as $path) {
+
+            try {
+
+                $disk = Storage::disk('local');
+
+                if (
+                    $disk->exists($path)
+                    && ! $disk->delete($path)
+                ) {
+                    throw new RuntimeException(
+                        'Workspace file cleanup failed.'
+                    );
+                }
+
+            } catch (Throwable $exception) {
+
+                $cleanupFailed = true;
+
+                report($exception);
+            }
+        }
+
+        if ($cleanupFailed) {
+            return response()->json([
+                'cleanup_pending' => true,
+                'message' => 'Workspace deleted, but some files require manual cleanup.',
+            ]);
+        }
 
         return response()->noContent();
     }
 
     public function members(Organization $organization)
     {
-        Gate::authorize('addMember', $organization);
+        Gate::authorize('view', $organization);
 
-        return response()->json(
-            $organization->users()
-                ->select('users.id', 'users.name', 'users.email')
-                ->get()
-        );
+        $members = $organization->users()
+            ->select([
+                'users.id',
+                'users.name',
+                'users.email',
+                'users.profile_photo_path',
+            ])
+            ->orderBy('users.name')
+            ->get()
+            ->map(fn (User $user) => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->pivot->role,
+                'joined_at' => $user->pivot->created_at,
+                'profile_photo_url' => $user->profilePhotoUrl(),
+            ])
+            ->values();
+
+        return response()->json($members);
     }
 
     public function addMember(
@@ -98,51 +212,55 @@ class OrganizationController extends Controller
         Gate::authorize('addMember', $organization);
 
         $validated = $request->validate([
-            'email' => ['required', 'email', 'exists:users,email'],
+            'email' => ['required', 'email', 'max:255', 'exists:users,email'],
             'role' => ['required', 'in:admin,member,viewer'],
         ]);
 
-        $currentRole = $organization->roleFor(
-            $request->user()
-        );
-
-        if ($currentRole === 'admin'
-            && $validated['role'] === 'admin') {
-            abort(403, 'Only owners can add admins.');
-        }
+        $actor = $request->user();
 
         $user = User::where(
             'email',
             $validated['email']
         )->firstOrFail();
 
-        $added = DB::transaction(
-            function () use ($organization, $user, $validated) {
+        DB::transaction(function () use (
+            $organization,
+            $actor,
+            $user,
+            $validated
+        ) {
+            $workspace = Organization::query()
+                ->lockForUpdate()
+                ->findOrFail($organization->id);
 
-                Organization::whereKey($organization->id)
-                    ->lockForUpdate()
-                    ->firstOrFail();
+            $currentRole = $workspace->roleFor($actor);
 
-                if ($organization->users()
+            abort_unless(
+                in_array($currentRole, ['owner', 'admin'], true),
+                403,
+                'You cannot add members to this workspace.'
+            );
+
+            abort_if(
+                $currentRole === 'admin'
+                && $validated['role'] === 'admin',
+                403,
+                'Only owners can add admins.'
+            );
+
+            abort_if(
+                $workspace->users()
                     ->where('users.id', $user->id)
-                    ->exists()) {
-                    return false;
-                }
+                    ->exists(),
+                409,
+                'User is already a member.'
+            );
 
-                $organization->users()->attach(
-                    $user->id,
-                    ['role' => $validated['role']]
-                );
-
-                return true;
-            }
-        );
-
-        if (! $added) {
-            return response()->json([
-                'message' => 'User is already a member.',
-            ], 409);
-        }
+            $workspace->users()->attach(
+                $user->id,
+                ['role' => $validated['role']]
+            );
+        });
 
         return response()->json([
             'message' => 'Member added successfully.',
@@ -160,18 +278,72 @@ class OrganizationController extends Controller
             'role' => ['required', 'in:admin,member,viewer'],
         ]);
 
-        $existingRole = $organization->roleFor($user);
+        DB::transaction(function () use (
+            $organization,
+            $user,
+            $validated
+        ) {
+            $workspace = Organization::query()
+                ->lockForUpdate()
+                ->findOrFail($organization->id);
 
-        abort_if($existingRole === null, 404);
-        abort_if($existingRole === 'owner', 403);
+            Gate::authorize('manageRoles', $workspace);
 
-        $organization->users()->updateExistingPivot(
-            $user->id,
-            ['role' => $validated['role']]
-        );
+            $existingRole = $workspace->roleFor($user);
+
+            abort_if($existingRole === null, 404);
+            abort_if($existingRole === 'owner', 403);
+
+            $workspace->users()->updateExistingPivot(
+                $user->id,
+                ['role' => $validated['role']]
+            );
+        });
 
         return response()->json([
             'message' => 'Role updated successfully.',
+        ]);
+    }
+
+    public function removeMember(
+        Request $request,
+        Organization $organization,
+        User $user
+    ) {
+        Gate::authorize('removeMember', $organization);
+
+        DB::transaction(function () use (
+            $request,
+            $organization,
+            $user
+        ) {
+            $workspace = Organization::query()
+                ->lockForUpdate()
+                ->findOrFail($organization->id);
+
+            Gate::authorize('removeMember', $workspace);
+
+            $existingRole = $workspace->roleFor($user);
+
+            abort_if($existingRole === null, 404);
+
+            abort_if(
+                $existingRole === 'owner',
+                403,
+                'The workspace owner cannot be removed.'
+            );
+
+            abort_if(
+                $request->user()->id === $user->id,
+                403,
+                'You cannot remove yourself.'
+            );
+
+            $workspace->users()->detach($user->id);
+        });
+
+        return response()->json([
+            'message' => 'Member removed successfully.',
         ]);
     }
 }

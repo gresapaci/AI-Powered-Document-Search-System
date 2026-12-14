@@ -7,6 +7,14 @@ import {
     onBeforeUnmount,
 } from 'vue';
 
+import { useTheme } from '../composables/useTheme';
+
+const { resolvedTheme } = useTheme();
+
+const isDarkMode = computed(() =>
+    resolvedTheme.value === 'dark'
+);
+
 import {
     Chart as ChartJS,
     CategoryScale,
@@ -655,7 +663,9 @@ const modelDistributionData = computed(() => ({
 
             borderWidth: 3,
 
-            borderColor: '#ffffff',
+          borderColor: isDarkMode.value
+    ? '#19191C'
+    : '#ffffff',
 
             hoverOffset: 5,
         },
@@ -722,6 +732,98 @@ function documentPercentage(count) {
         ? Number(count) / total * 100
         : 0;
 }
+
+
+function applyChartTheme(options) {
+
+    if (!isDarkMode.value) {
+        return options;
+    }
+
+    const themedOptions = {
+        ...options,
+
+        color: '#A1A1AA',
+
+        plugins: {
+            ...options.plugins,
+
+            legend: {
+                ...options.plugins?.legend,
+
+                labels: {
+                    ...options.plugins?.legend?.labels,
+                    color: '#A1A1AA',
+                },
+            },
+
+            tooltip: {
+                ...options.plugins?.tooltip,
+
+                backgroundColor: '#27272A',
+                titleColor: '#FAFAFA',
+                bodyColor: '#FAFAFA',
+                footerColor: '#A1A1AA',
+                borderColor: '#3F3F46',
+                borderWidth: 1,
+            },
+        },
+    };
+
+    if (options.scales) {
+
+        themedOptions.scales = Object.fromEntries(
+
+            Object.entries(options.scales).map(
+                ([key, scale]) => [
+                    key,
+                    {
+                        ...scale,
+
+                        ticks: {
+                            ...scale.ticks,
+                            color: '#A1A1AA',
+                        },
+
+                        grid: {
+                            ...scale.grid,
+                            color: '#2C2C30',
+                        },
+
+                        border: {
+                            ...scale.border,
+                            color: '#2C2C30',
+                        },
+
+                        title: {
+                            ...scale.title,
+                            color: '#A1A1AA',
+                        },
+                    },
+                ]
+            )
+        );
+    }
+
+    return themedOptions;
+}
+
+const themedSearchActivityOptions = computed(() =>
+    applyChartTheme(searchActivityOptions)
+);
+
+const themedPerformanceOptions = computed(() =>
+    applyChartTheme(performanceOptions)
+);
+
+const themedTokenUsageOptions = computed(() =>
+    applyChartTheme(tokenUsageOptions)
+);
+
+const themedModelDistributionOptions = computed(() =>
+    applyChartTheme(modelDistributionOptions)
+);
+
 
 // -----------------------------------------
 // LIFECYCLE
@@ -938,7 +1040,7 @@ onBeforeUnmount(() => {
 
                         <Line
                             :data="searchActivityData"
-                            :options="searchActivityOptions"
+                          :options="themedModelDistributionOptions"
                             aria-label="Daily search activity"
                         />
 

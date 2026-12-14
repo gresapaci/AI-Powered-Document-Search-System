@@ -1,3 +1,5 @@
+
+
 <script setup>
 const aiReadyCount = computed(() =>
     documents.value.filter(
@@ -18,11 +20,18 @@ import {
     computed,
     onMounted,
     onUnmounted,
-    ref
+    ref,
+    watch,
 } from 'vue';
 
 import { documentService }
     from '../services/documentService';
+
+import DocumentDetailsModal from '../components/documents/DocumentDetailsModal.vue';
+
+import EditDocumentModal from '../components/documents/EditDocumentModal.vue';
+
+import ToastNotification from '../components/common/ToastNotification.vue';
 
 const props = defineProps({
     organizationId: {
@@ -32,12 +41,43 @@ const props = defineProps({
     role: {
         type: String,
         required: true
+    },
+    autoOpenUpload: {
+        type: Boolean,
+        default: false
     }
 });
 
 const documents = ref([]);
+
+const selectedDocumentId = ref(null);
+const editingDocument = ref(null);
+
+const metadataLoading = ref(false);
+const metadataErrors = ref({});
+
+const toast = ref({
+    message: '',
+    type: 'success',
+});
+
 const search = ref('');
 const statusFilter = ref('all');
+const aiStatusFilter = ref('all');
+const authorFilter = ref('all');
+
+const dateFrom = ref('');
+const dateTo = ref('');
+
+const sortBy = ref('newest');
+
+const showAdvancedFilters = ref(false);
+const loadingDocuments = ref(false);
+
+const currentPage = ref(1);
+const pageSize = ref(10);
+
+let disposed = false;
 
 const showUpload = ref(false);
 const uploading = ref(false);
@@ -57,6 +97,16 @@ const canUpload = computed(() =>
 
 const canDelete = computed(() =>
     ['owner', 'admin'].includes(props.role)
+);
+
+const canEditMetadata = computed(() =>
+    ['owner', 'admin'].includes(props.role)
+);
+
+const selectedDocument = computed(() =>
+    documents.value.find(
+        doc => doc.id === selectedDocumentId.value
+    ) || null
 );
 
 const readyCount = computed(() =>
@@ -82,36 +132,251 @@ const processingCount = computed(() =>
     ).length
 );
 
-const filteredDocuments = computed(() =>
-    documents.value.filter(doc => {
+const availableAuthors = computed(() =>
+    [...new Set(
+        documents.value
+            .map(doc => doc.author)
+            .filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b))
+);
 
-        const query = search.value.toLowerCase();
+const invalidDateRange = computed(() =>
+    Boolean(
+        dateFrom.value
+        && dateTo.value
+        && dateFrom.value > dateTo.value
+    )
+);
+
+const activeFilterCount = computed(() =>
+    [
+        search.value.trim() !== '',
+        statusFilter.value !== 'all',
+        aiStatusFilter.value !== 'all',
+        authorFilter.value !== 'all',
+        dateFrom.value !== '',
+        dateTo.value !== '',
+    ].filter(Boolean).length
+);
+
+const filteredDocuments = computed(() => {
+
+    if (invalidDateRange.value) {
+        return [];
+    }
+
+    const query = search.value
+        .trim()
+        .toLowerCase();
+
+    const result = documents.value.filter(doc => {
+
+        const searchableText = [
+            doc.title,
+            doc.original_name,
+            doc.author,
+        ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
 
         const matchesSearch =
-            `${doc.title} ${doc.original_name} ${doc.author || ''}`
-                .toLowerCase()
-                .includes(query);
+            searchableText.includes(query);
 
         const matchesStatus =
             statusFilter.value === 'all'
             || doc.status === statusFilter.value;
 
-        return matchesSearch && matchesStatus;
-    })
+        const matchesAiStatus =
+            aiStatusFilter.value === 'all'
+            || doc.embedding_status === aiStatusFilter.value;
+
+        const matchesAuthor =
+            authorFilter.value === 'all'
+            || doc.author === authorFilter.value;
+
+        const documentDate = doc.document_date
+            ? String(doc.document_date).slice(0, 10)
+            : '';
+
+        const matchesDateFrom =
+            !dateFrom.value
+            || (
+                documentDate
+                && documentDate >= dateFrom.value
+            );
+
+        const matchesDateTo =
+            !dateTo.value
+            || (
+                documentDate
+                && documentDate <= dateTo.value
+            );
+
+        return (
+            matchesSearch
+            && matchesStatus
+            && matchesAiStatus
+            && matchesAuthor
+            && matchesDateFrom
+            && matchesDateTo
+        );
+    });
+
+    return result.sort((a, b) => {
+
+        switch (sortBy.value) {
+
+            case 'oldest':
+                return new Date(a.created_at)
+                    - new Date(b.created_at);
+
+            case 'name-asc':
+                return (a.title || '')
+                    .localeCompare(b.title || '');
+
+            case 'name-desc':
+                return (b.title || '')
+                    .localeCompare(a.title || '');
+
+            case 'size-desc':
+                return Number(b.file_size || 0)
+                    - Number(a.file_size || 0);
+
+            case 'size-asc':
+                return Number(a.file_size || 0)
+                    - Number(b.file_size || 0);
+
+            case 'pages-desc':
+                return Number(b.page_count || 0)
+                    - Number(a.page_count || 0);
+
+            case 'date-desc':
+                return (b.document_date || '')
+                    .localeCompare(a.document_date || '');
+
+            case 'newest':
+            default:
+                return new Date(b.created_at)
+                    - new Date(a.created_at);
+        }
+    });
+});
+
+const totalPages = computed(() =>
+    Math.max(
+        1,
+        Math.ceil(
+            filteredDocuments.value.length
+            / pageSize.value
+        )
+    )
 );
 
+const paginatedDocuments = computed(() => {
+
+    const start =
+        (currentPage.value - 1) * pageSize.value;
+
+    return filteredDocuments.value.slice(
+        start,
+        start + pageSize.value
+    );
+});
+
+const firstResult = computed(() =>
+    filteredDocuments.value.length
+        ? (currentPage.value - 1) * pageSize.value + 1
+        : 0
+);
+
+const lastResult = computed(() =>
+    Math.min(
+        currentPage.value * pageSize.value,
+        filteredDocuments.value.length
+    )
+);
+
+function clearFilters() {
+
+    search.value = '';
+    statusFilter.value = 'all';
+    aiStatusFilter.value = 'all';
+    authorFilter.value = 'all';
+
+    dateFrom.value = '';
+    dateTo.value = '';
+
+    sortBy.value = 'newest';
+    currentPage.value = 1;
+}
+
+function goToPage(page) {
+
+    if (page >= 1 && page <= totalPages.value) {
+        currentPage.value = page;
+    }
+}
+
+watch(
+    [
+        search,
+        statusFilter,
+        aiStatusFilter,
+        authorFilter,
+        dateFrom,
+        dateTo,
+        sortBy,
+        pageSize,
+    ],
+    () => {
+        currentPage.value = 1;
+    }
+);
+
+watch(totalPages, pages => {
+    if (currentPage.value > pages) {
+        currentPage.value = pages;
+    }
+});
+
 const loadDocuments = async () => {
+
+    if (disposed || loadingDocuments.value) {
+        return;
+    }
+
+    loadingDocuments.value = true;
+
     try {
+
         const response = await documentService.getAll(
             props.organizationId
         );
 
+        if (disposed) return;
+
         documents.value = response.data;
+
     } catch (err) {
+
+        if (disposed) return;
+
         error.value = err.response?.data?.message
             || 'Unable to load documents.';
+
+    } finally {
+
+        if (!disposed) {
+            loadingDocuments.value = false;
+        }
     }
 };
+
+async function refreshDocuments() {
+    error.value = '';
+    await loadDocuments();
+}
 
 const selectFile = (event) => {
     error.value = '';
@@ -224,20 +489,169 @@ const formatSize = (bytes) => {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
+function notify(message, type = 'success') {
+
+    toast.value = {
+        message,
+        type,
+    };
+}
+
+function openDocumentDetails(document) {
+
+    if (metadataLoading.value) return;
+
+    selectedDocumentId.value = document.id;
+}
+
+function closeDocumentDetails() {
+
+    selectedDocumentId.value = null;
+}
+
+function openEditDocument(document) {
+
+    if (
+        !canEditMetadata.value
+        || metadataLoading.value
+    ) {
+        return;
+    }
+
+    selectedDocumentId.value = null;
+
+    editingDocument.value = { ...document };
+
+    metadataErrors.value = {};
+}
+
+function closeEditDocument() {
+
+    if (metadataLoading.value) return;
+
+    editingDocument.value = null;
+
+    metadataErrors.value = {};
+}
+
+async function saveDocumentMetadata(data) {
+
+    if (
+        !editingDocument.value
+        || !canEditMetadata.value
+        || metadataLoading.value
+    ) {
+        return;
+    }
+
+    metadataLoading.value = true;
+    metadataErrors.value = {};
+
+    const documentId = editingDocument.value.id;
+
+    try {
+
+        const response = await documentService.update(
+            props.organizationId,
+            documentId,
+            data
+        );
+
+        if (disposed) return;
+
+        documents.value = documents.value.map(doc =>
+            doc.id === documentId
+                ? {
+                    ...doc,
+                    ...response.data,
+                }
+                : doc
+        );
+
+        metadataLoading.value = false;
+
+        closeEditDocument();
+
+        notify('Document metadata updated successfully.');
+
+        await loadDocuments();
+
+    } catch (err) {
+
+        if (disposed) return;
+
+        const status = err.response?.status;
+
+        if (status === 422) {
+
+            metadataErrors.value =
+                err.response?.data?.errors || {
+                    general: ['Please check the provided information.'],
+                };
+
+        } else if (status === 403) {
+
+            metadataErrors.value = {
+                general: [
+                    'You do not have permission to edit this document.',
+                ],
+            };
+
+        } else if (status === 404) {
+
+            metadataErrors.value = {
+                general: [
+                    'This document could not be found.',
+                ],
+            };
+
+        } else {
+
+            metadataErrors.value = {
+                general: [
+                    'Unable to update document metadata.',
+                ],
+            };
+        }
+
+    } finally {
+
+        metadataLoading.value = false;
+    }
+}
+
 onMounted(async () => {
+
+    if (props.autoOpenUpload && canUpload.value) {
+        error.value = '';
+        showUpload.value = true;
+    }
 
     await loadDocuments();
 
+    if (disposed) return;
+
     polling = setInterval(() => {
-        if (processingCount.value > 0) {
+
+        if (
+            processingCount.value > 0
+            && !uploading.value
+            && !metadataLoading.value
+            && !disposed
+        ) {
             loadDocuments();
         }
-    }, 3000);
 
+    }, 3000);
 });
 
 onUnmounted(() => {
-    if (polling) clearInterval(polling);
+
+    disposed = true;
+
+    if (polling) {
+        clearInterval(polling);
+    }
 });
 </script>
 
@@ -303,21 +717,206 @@ onUnmounted(() => {
 
         <div class="document-table-card">
 
-            <div class="document-filters">
+            <div class="advanced-document-toolbar">
 
-                <input
-                    v-model="search"
-                    class="document-search"
-                    placeholder="Search documents..."
-                />
+                <div class="advanced-document-search">
 
-                <select v-model="statusFilter">
+                    <svg
+                        width="19"
+                        height="19"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                    >
+                        <circle cx="11" cy="11" r="7"/>
+                        <path d="m16 16 5 5"/>
+                    </svg>
+
+                    <input
+                        v-model="search"
+                        type="search"
+                        aria-label="Search documents"
+                        placeholder="Search documents..."
+                    />
+
+                </div>
+
+                <select
+                    v-model="statusFilter"
+                    aria-label="Processing status"
+                >
                     <option value="all">All statuses</option>
                     <option value="pending">Pending</option>
                     <option value="processing">Processing</option>
                     <option value="ready">Ready</option>
                     <option value="failed">Failed</option>
                 </select>
+
+                <select
+                    v-model="sortBy"
+                    aria-label="Sort documents"
+                >
+                    <option value="newest">Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                    <option value="name-asc">Name: A–Z</option>
+                    <option value="name-desc">Name: Z–A</option>
+                    <option value="size-desc">Largest first</option>
+                    <option value="size-asc">Smallest first</option>
+                    <option value="pages-desc">Most pages</option>
+                    <option value="date-desc">Document date</option>
+                </select>
+
+                <button
+                    type="button"
+                    class="document-toolbar-button"
+                    :class="{ active: showAdvancedFilters }"
+                    :aria-expanded="showAdvancedFilters"
+                    @click="showAdvancedFilters = !showAdvancedFilters"
+                >
+
+                    <svg
+                        width="17"
+                        height="17"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M4 7h16M7 12h10M10 17h4"/>
+                    </svg>
+
+                    Filters
+
+                    <span
+                        v-if="activeFilterCount"
+                        class="document-filter-count"
+                    >
+                        {{ activeFilterCount }}
+                    </span>
+
+                </button>
+
+                <button
+                    type="button"
+                    class="document-toolbar-button"
+                    :disabled="loadingDocuments"
+                    @click="refreshDocuments"
+                >
+                    ↻ Refresh
+                </button>
+
+            </div>
+
+            <!-- Advanced filters -->
+
+            <div
+                v-if="showAdvancedFilters"
+                class="advanced-document-filters"
+            >
+
+                <div class="document-filter-field">
+
+                    <label for="document-ai-filter">
+                        AI Status
+                    </label>
+
+                    <select
+                        id="document-ai-filter"
+                        v-model="aiStatusFilter"
+                    >
+                        <option value="all">All AI statuses</option>
+                        <option value="ready">AI Ready</option>
+                        <option value="pending">Pending</option>
+                        <option value="processing">Processing</option>
+                        <option value="failed">Failed</option>
+                    </select>
+
+                </div>
+
+                <div class="document-filter-field">
+
+                    <label for="document-author-filter">
+                        Author
+                    </label>
+
+                    <select
+                        id="document-author-filter"
+                        v-model="authorFilter"
+                    >
+                        <option value="all">All authors</option>
+
+                        <option
+                            v-for="item in availableAuthors"
+                            :key="item"
+                            :value="item"
+                        >
+                            {{ item }}
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <div class="document-filter-field">
+
+                    <label for="document-date-from">
+                        Document date from
+                    </label>
+
+                    <input
+                        id="document-date-from"
+                        v-model="dateFrom"
+                        type="date"
+                        :max="dateTo || undefined"
+                    />
+
+                </div>
+
+                <div class="document-filter-field">
+
+                    <label for="document-date-to">
+                        Document date to
+                    </label>
+
+                    <input
+                        id="document-date-to"
+                        v-model="dateTo"
+                        type="date"
+                        :min="dateFrom || undefined"
+                    />
+
+                </div>
+
+                <p
+                    v-if="invalidDateRange"
+                    class="document-filter-error"
+                    role="alert"
+                >
+                    The start date must not be after the end date.
+                </p>
+
+            </div>
+
+            <div class="document-results-bar">
+
+                <span aria-live="polite">
+                    {{ filteredDocuments.length }}
+                    of {{ documents.length }} documents
+                </span>
+
+                <button
+                    v-if="activeFilterCount || sortBy !== 'newest'"
+                    type="button"
+                    class="document-clear-filters"
+                    @click="clearFilters"
+                >
+                    Clear all filters
+                </button>
 
             </div>
 
@@ -341,7 +940,7 @@ onUnmounted(() => {
                     <tbody>
 
                         <tr
-                            v-for="doc in filteredDocuments"
+                            v-for="doc in paginatedDocuments"
                             :key="doc.id"
                         >
 
@@ -353,11 +952,19 @@ onUnmounted(() => {
                                     </div>
 
                                     <div>
-                                        <strong>
+                                        <button
+                                            type="button"
+                                            class="document-title-button"
+                                            :title="doc.title"
+                                            @click="openDocumentDetails(doc)"
+                                        >
                                             {{ doc.title }}
-                                        </strong>
+                                        </button>
 
-                                        <small>
+                                        <small
+                                            class="document-original-filename"
+                                            :title="doc.original_name"
+                                        >
                                             {{ doc.original_name }}
                                         </small>
                                     </div>
@@ -404,6 +1011,23 @@ onUnmounted(() => {
                             <td>
                                 <div class="document-actions">
 
+                                    <button
+                                        type="button"
+                                        class="document-details-action"
+                                        @click="openDocumentDetails(doc)"
+                                    >
+                                        Details
+                                    </button>
+
+                                    <button
+                                        v-if="canEditMetadata"
+                                        type="button"
+                                        class="document-edit-action"
+                                        @click="openEditDocument(doc)"
+                                    >
+                                        Edit
+                                    </button>
+
                                     <a
                                         :href="documentService.downloadUrl(
                                             organizationId,
@@ -430,22 +1054,127 @@ onUnmounted(() => {
                         </tr>
 
                         <tr v-if="!filteredDocuments.length">
+
                             <td colspan="8">
 
                                 <div class="empty-documents">
-                                    <h3>No documents found</h3>
 
-                                    <p class="muted">
-                                        Upload a PDF to get started.
-                                    </p>
+                                    <template v-if="loadingDocuments">
+
+                                        <h3>Loading documents...</h3>
+
+                                    </template>
+
+                                    <template v-else-if="error">
+
+                                        <h3>Unable to load documents</h3>
+
+                                        <button
+                                            type="button"
+                                            class="secondary-button"
+                                            @click="refreshDocuments"
+                                        >
+                                            Try again
+                                        </button>
+
+                                    </template>
+
+                                    <template v-else-if="documents.length">
+
+                                        <h3>No matching documents</h3>
+
+                                        <p class="muted">
+                                            Try changing your search or filters.
+                                        </p>
+
+                                        <button
+                                            type="button"
+                                            class="secondary-button"
+                                            @click="clearFilters"
+                                        >
+                                            Clear filters
+                                        </button>
+
+                                    </template>
+
+                                    <template v-else>
+
+                                        <h3>No documents found</h3>
+
+                                        <p class="muted">
+                                            This workspace has no documents yet.
+                                        </p>
+
+                                        <button
+                                            v-if="canUpload"
+                                            type="button"
+                                            class="primary-button"
+                                            @click="error = ''; showUpload = true"
+                                        >
+                                            Upload document
+                                        </button>
+
+                                    </template>
+
                                 </div>
 
                             </td>
+
                         </tr>
 
                     </tbody>
 
                 </table>
+
+            </div>
+
+            <div class="document-pagination">
+
+                <span class="document-pagination-info">
+
+                    Showing {{ firstResult }}–{{ lastResult }}
+                    of {{ filteredDocuments.length }} documents
+
+                </span>
+
+                <div class="document-pagination-controls">
+
+                    <label for="document-page-size">
+                        Rows per page
+                    </label>
+
+                    <select
+                        id="document-page-size"
+                        v-model.number="pageSize"
+                    >
+                        <option :value="10">10</option>
+                        <option :value="25">25</option>
+                        <option :value="50">50</option>
+                    </select>
+
+                    <button
+                        type="button"
+                        aria-label="Previous page"
+                        :disabled="currentPage === 1"
+                        @click="goToPage(currentPage - 1)"
+                    >
+                        ‹
+                    </button>
+
+                    <span>
+                        {{ currentPage }} / {{ totalPages }}
+                    </span>
+
+                    <button
+                        type="button"
+                        aria-label="Next page"
+                        :disabled="currentPage >= totalPages"
+                        @click="goToPage(currentPage + 1)"
+                    >
+                        ›
+                    </button>
+
+                </div>
 
             </div>
 
@@ -554,6 +1283,31 @@ onUnmounted(() => {
             </div>
 
         </div>
+
+        <DocumentDetailsModal
+            v-if="selectedDocument"
+            :document="selectedDocument"
+            :organization-id="organizationId"
+            :can-edit="canEditMetadata"
+            @close="closeDocumentDetails"
+            @edit="openEditDocument"
+        />
+
+        <EditDocumentModal
+            v-if="editingDocument"
+            :key="editingDocument.id"
+            :document="editingDocument"
+            :loading="metadataLoading"
+            :errors="metadataErrors"
+            @close="closeEditDocument"
+            @submit="saveDocumentMetadata"
+        />
+
+        <ToastNotification
+            :message="toast.message"
+            :type="toast.type"
+            @close="toast.message = ''"
+        />
 
     </section>
 </template>

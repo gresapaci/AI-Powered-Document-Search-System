@@ -3,7 +3,11 @@
 use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\OrganizationController;
+use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\UserPreferencesController;
+use App\Http\Controllers\WorkspaceLogoController;
+use App\Http\Controllers\WorkspaceStatsController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +26,10 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('organizations/{organization}')
         ->group(function () {
+
+            Route::get('/stats', [
+                WorkspaceStatsController::class, 'index',
+            ]);
 
             Route::post('/search', [
                 SearchController::class, 'search',
@@ -49,10 +57,36 @@ Route::middleware('auth')->group(function () {
     Route::view('/dashboard', 'app')->name('dashboard');
 
     Route::get('/auth/user', function (Request $request) {
-        return response()->json(
-            $request->user()->only(['id', 'name', 'email'])
-        );
+
+        $user = $request->user();
+
+        return response()->json([
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'profile_photo_url' => $user->profilePhotoUrl(),
+        ]);
     });
+
+    Route::get('/user/preferences', [
+        UserPreferencesController::class, 'show',
+    ]);
+
+    Route::patch('/user/preferences', [
+        UserPreferencesController::class, 'update',
+    ])->middleware('throttle:30,1');
+
+    Route::post('/user/profile-photo', [
+        ProfilePhotoController::class, 'store',
+    ])->middleware('throttle:10,1');
+
+    Route::delete('/user/profile-photo', [
+        ProfilePhotoController::class, 'destroy',
+    ])->middleware('throttle:10,1');
+
+    Route::get('/users/{user}/profile-photo', [
+        ProfilePhotoController::class, 'show',
+    ])->name('profile-photo.show');
 
     Route::prefix('organizations')->group(function () {
 
@@ -72,6 +106,18 @@ Route::middleware('auth')->group(function () {
             OrganizationController::class, 'update',
         ]);
 
+        Route::post('/{organization}/logo', [
+            WorkspaceLogoController::class, 'store',
+        ])->middleware('throttle:10,1');
+
+        Route::get('/{organization}/logo', [
+            WorkspaceLogoController::class, 'show',
+        ])->name('workspace-logo.show');
+
+        Route::delete('/{organization}/logo', [
+            WorkspaceLogoController::class, 'destroy',
+        ])->middleware('throttle:10,1');
+
         Route::delete('/{organization}', [
             OrganizationController::class, 'destroy',
         ]);
@@ -86,6 +132,10 @@ Route::middleware('auth')->group(function () {
 
         Route::patch('/{organization}/members/{user}', [
             OrganizationController::class, 'updateRole',
+        ]);
+
+        Route::delete('/{organization}/members/{user}', [
+            OrganizationController::class, 'removeMember',
         ]);
     });
 
@@ -102,6 +152,10 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/{document}', [
                 DocumentController::class, 'show',
+            ]);
+
+            Route::patch('/{document}', [
+                DocumentController::class, 'update',
             ]);
 
             Route::get('/{document}/download', [

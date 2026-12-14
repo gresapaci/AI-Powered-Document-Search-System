@@ -7,14 +7,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Organization extends Model
 {
+    protected $fillable = [
+        'name',
+        'description',
+    ];
+
+    protected $hidden = [
+        'logo_path',
+    ];
+
+    protected $appends = [
+        'logo_url',
+    ];
+
     public function documents()
     {
         return $this->hasMany(Document::class);
     }
-
-    protected $fillable = [
-        'name',
-    ];
 
     public function users(): BelongsToMany
     {
@@ -29,5 +38,21 @@ class Organization extends Model
             ->where('users.id', $user->id)
             ->first()
             ?->pivot->role;
+    }
+
+    public function getLogoUrlAttribute(): ?string
+    {
+        if (! $this->logo_path) {
+            return null;
+        }
+
+        return route(
+            'workspace-logo.show',
+            [
+                'organization' => $this->id,
+                'v' => basename($this->logo_path),
+            ],
+            false
+        );
     }
 }
