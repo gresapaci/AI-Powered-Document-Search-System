@@ -258,10 +258,11 @@ class DocumentController extends Controller
             $workspace = Organization::query()->lockForUpdate()->findOrFail($organization->id);
             Gate::authorize('deleteDocuments', $workspace);
             $record = $workspace->documents()->lockForUpdate()->findOrFail($document->id);
-            abort_if(in_array($record->status, ['pending', 'processing'], true)
-                || $record->embedding_status === 'processing'
+            abort_if(in_array($record->status, ['pending', 'processing'], true),
+                409, 'Document is being processed.');
+            abort_if($record->embedding_status === 'processing'
                 || ($record->status === 'ready' && $record->embedding_status === 'pending'),
-                409, 'Document is currently processing.');
+                409, 'Document embeddings are being generated.');
             $path = $record->file_path;
             $record->delete();
 

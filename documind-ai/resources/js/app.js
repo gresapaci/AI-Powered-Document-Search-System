@@ -11,5 +11,6 @@ import '../css/theme.css';
 import '../css/advancedDocuments.css';
 import '../css/documentModals.css';
 import '../css/documentManagement.css';
+import '../css/advancedAi.css';
 
 createApp(App).mount('#app');
