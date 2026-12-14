@@ -1,0 +1,117 @@
+name: documind-production
+
+x-app: &app
+  image: documind-ai:production
+  build:
+    context: ./documind-ai
+    dockerfile: Dockerfile
+  env_file:
+    - .env.production
+  environment:
+    DB_CONNECTION: pgsql
+    DB_HOST: postgres
+    DB_PORT: 5432
+    QUEUE_CONNECTION: database
+    DB_QUEUE_RETRY_AFTER: 1200
+    DOCUMIND_CONVERTER_URL: http://converter:8090
+  volumes:
+    - app_storage:/var/www/html/storage
+
+services:
+
+  postgres:
+    image: pgvector/pgvector:pg16-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: documind
+      POSTGRES_USER: documind
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Database password required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U documind -d documind"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    <<: *app
+    user: www-data
+    command: ["php", "artisan", "migrate", "--force"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/up"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  worker:
+    <<: *app
+    user: www-data
+    restart: unless-stopped
+    command:
+      - php
+      - artisan
+      - queue:work
+      - --sleep=3
+      - --tries=3
+      - --timeout=600
+      - --max-time=3600
+    stop_grace_period: 650s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  scheduler:
+    <<: *app
+    user: www-data
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  converter:
+    build:
+      context: ./documind-ai/converter
+    restart: unless-stopped
+    environment:
+      CONVERTER_TOKEN: ${DOCUMIND_CONVERTER_TOKEN:?Converter token required}
+    mem_limit: 1500m
+    cpus: 2
+    pids_limit: 128
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=512m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  postgres_data:
+  app_storage:
+  ollama_data:

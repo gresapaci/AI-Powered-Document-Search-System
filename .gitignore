@@ -1,3 +1,17 @@
 .env
 .env.*
 !.env.example
+
+# Playwright testing
+/node_modules/
+/test-results/
+/playwright-report/
+/playwright/.cache/
+/playwright/.auth/
+# Production credentials
+.env.production
+.env.production.*
+!.env.production.example
+
+# Temporary audit files
+*-context.txt

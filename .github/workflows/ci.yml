@@ -1,0 +1,159 @@
+name: DocuMind AI CI
+
+on:
+  push:
+    branches: [main]
+
+  pull_request:
+    branches: [main]
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  quality-checks:
+
+    name: Build, Tests and Security
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        working-directory: documind-ai
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16-trixie
+        env:
+          POSTGRES_DB: documind_test
+          POSTGRES_USER: documind
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U documind -d documind_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, curl, fileinfo, pdo_sqlite, sqlite3, pdo_pgsql, pgsql, gd, bcmath, zip, intl
+          coverage: none
+          tools: composer:v2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: documind-ai/package-lock.json
+
+      - name: Install PHP dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Prepare application
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Laravel tests
+        run: php artisan test
+
+      - name: PostgreSQL integration tests
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5433
+          DB_DATABASE: documind_test
+          DB_USERNAME: documind
+          DB_PASSWORD: ci_test_password
+        run: vendor/bin/phpunit -c phpunit.pgsql.xml
+
+      - name: Composer security audit
+        run: composer audit
+
+      - name: NPM security audit
+        run: npm audit --audit-level=high
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Prepare browser test database
+        run: php artisan migrate --force
+
+      - name: Create browser test account
+        env:
+          E2E_EMAIL: e2e@example.invalid
+          E2E_PASSWORD: CI-Only-Test-Password-2026
+        run: |
+          php artisan tinker --execute='
+            $user = \App\Models\User::factory()->create([
+                "name" => "E2E User",
+                "email" => getenv("E2E_EMAIL"),
+                "password" => \Illuminate\Support\Facades\Hash::make(getenv("E2E_PASSWORD")),
+            ]);
+            $workspace = \App\Models\Organization::create([
+                "name" => "E2E Workspace",
+            ]);
+            $workspace->users()->attach($user->id, ["role" => "owner"]);
+          '
+
+      - name: Start application server
+        run: |
+          php artisan serve --host=127.0.0.1 --port=8000 > /tmp/documind-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/up; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/documind-server.log
+          exit 1
+
+      - name: Playwright E2E tests
+        env:
+          E2E_EMAIL: e2e@example.invalid
+          E2E_PASSWORD: CI-Only-Test-Password-2026
+        run: npm run test:e2e
+
+
+  docker-build:
+
+    name: Production Docker Build
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 30
+
+    needs: quality-checks
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production application
+        run: |
+          docker build \
+            -t documind-ai:ci \
+            ./documind-ai
