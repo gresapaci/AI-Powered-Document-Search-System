@@ -39,6 +39,8 @@ class DocumentController extends Controller
                     'word_count',
                     'status',
                     'processed_at',
+                    'collection_id',
+                    'tags',
                     'created_at',
                     'updated_at',
                 ])
@@ -250,40 +252,28 @@ class DocumentController extends Controller
         Organization $organization,
         Document $document
     ) {
-        Gate::authorize(
-            'deleteDocuments',
-            $organization
-        );
+        Gate::authorize('deleteDocuments', $organization);
+        $this->ensureBelongsToOrganization($organization, $document);
+        $path = DB::transaction(function () use ($organization, $document) {
+            $workspace = Organization::query()->lockForUpdate()->findOrFail($organization->id);
+            Gate::authorize('deleteDocuments', $workspace);
+            $record = $workspace->documents()->lockForUpdate()->findOrFail($document->id);
+            abort_if(in_array($record->status, ['pending', 'processing'], true)
+                || $record->embedding_status === 'processing'
+                || ($record->status === 'ready' && $record->embedding_status === 'pending'),
+                409, 'Document is currently processing.');
+            $path = $record->file_path;
+            $record->delete();
 
-        $this->ensureBelongsToOrganization(
-            $organization,
-            $document
-        );
-
-        abort_if(
-            in_array(
-                $document->status,
-                ['pending', 'processing'],
-                true
-            ),
-            409,
-            'Document is being processed.'
-        );
-
-        abort_if(
-            $document->embedding_status === 'processing',
-            409,
-            'Document embeddings are being generated.'
-        );
-
-        $path = $document->file_path;
-
-        $document->delete();
-
-        if (! Storage::disk('local')->delete($path)) {
-            report(new RuntimeException(
-                'Document file cleanup failed.'
-            ));
+            return $path;
+        });
+        try {
+            $disk = Storage::disk('local');
+            if ($disk->exists($path) && ! $disk->delete($path)) {
+                report(new RuntimeException('Document file cleanup failed.'));
+            }
+        } catch (Throwable $e) {
+            report($e);
         }
 
         return response()->noContent();

@@ -37,7 +37,7 @@ class StreamingRagService
 
         $retrievalStartedAt = microtime(true);
 
-        $chunks = $this->hybridSearch->search(
+        $chunks = app(\App\Services\AdvancedRetrievalService::class)->search(
             $user,
             $organization,
             $question,

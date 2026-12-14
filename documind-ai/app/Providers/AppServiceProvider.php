@@ -11,7 +11,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(\App\Support\ChatModelChoice::class,
+            fn () => new \App\Support\ChatModelChoice());
     }
 
     /**
@@ -19,6 +20,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        \App\Models\Document::observe(\App\Observers\AdvancedDocumentObserver::class);
     }
 }

@@ -57,6 +57,11 @@ class WorkspaceLogoController extends Controller
                         'logo_path' => $path,
                     ])->save();
 
+                    \App\Support\WorkspaceActivity::record(
+                        $workspace->id, auth()->id(), 'workspace.logo.updated',
+                        'organization', $workspace->id
+                    );
+
                     return [$workspace, $oldPath];
                 }
             );
@@ -130,6 +135,11 @@ class WorkspaceLogoController extends Controller
                 $workspace->forceFill([
                     'logo_path' => null,
                 ])->save();
+
+                \App\Support\WorkspaceActivity::record(
+                    $workspace->id, auth()->id(), 'workspace.logo.removed',
+                    'organization', $workspace->id
+                );
 
                 return [$workspace, $oldPath];
             }

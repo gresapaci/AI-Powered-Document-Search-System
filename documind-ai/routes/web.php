@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\DocumentActionsController;
+use App\Http\Controllers\DocumentCollectionController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\ProfilePhotoController;
@@ -142,28 +144,28 @@ Route::middleware('auth')->group(function () {
     Route::prefix('organizations/{organization}/documents')
         ->group(function () {
 
-            Route::get('/', [
-                DocumentController::class, 'index',
-            ]);
+            Route::get('/', [DocumentController::class, 'index']);
+            Route::post('/', [DocumentController::class, 'store']);
+            Route::post('/bulk', [DocumentActionsController::class, 'bulk'])
+                ->middleware('throttle:20,1');
+            Route::get('/{document}', [DocumentController::class, 'show']);
+            Route::patch('/{document}', [DocumentController::class, 'update']);
+            Route::get('/{document}/download', [DocumentController::class, 'download']);
+            Route::get('/{document}/preview', [DocumentActionsController::class, 'preview']);
+            Route::post('/{document}/reprocess', [DocumentActionsController::class, 'reprocess'])
+                ->middleware('throttle:20,1');
+            Route::patch('/{document}/organize', [DocumentCollectionController::class, 'organize']);
+            Route::delete('/{document}', [DocumentController::class, 'destroy']);
+        });
 
-            Route::post('/', [
-                DocumentController::class, 'store',
-            ]);
+    Route::prefix('organizations/{organization}/collections')
+        ->group(function () {
 
-            Route::get('/{document}', [
-                DocumentController::class, 'show',
-            ]);
-
-            Route::patch('/{document}', [
-                DocumentController::class, 'update',
-            ]);
-
-            Route::get('/{document}/download', [
-                DocumentController::class, 'download',
-            ]);
-
-            Route::delete('/{document}', [
-                DocumentController::class, 'destroy',
-            ]);
+            Route::get('/', [DocumentCollectionController::class, 'index']);
+            Route::post('/', [DocumentCollectionController::class, 'store']);
+            Route::patch('/{collection}', [DocumentCollectionController::class, 'update']);
+            Route::delete('/{collection}', [DocumentCollectionController::class, 'destroy']);
         });
 });
+
+require __DIR__.'/advanced.php';

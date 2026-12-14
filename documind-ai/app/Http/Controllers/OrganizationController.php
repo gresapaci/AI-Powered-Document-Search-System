@@ -86,6 +86,11 @@ class OrganizationController extends Controller
 
                 $workspace->update($validated);
 
+                \App\Support\WorkspaceActivity::record(
+                    $workspace->id, auth()->id(), 'workspace.settings.updated',
+                    'organization', $workspace->id
+                );
+
                 return $workspace;
             }
         );
@@ -260,6 +265,10 @@ class OrganizationController extends Controller
                 $user->id,
                 ['role' => $validated['role']]
             );
+
+            \App\Support\WorkspaceActivity::record(
+                $workspace->id, auth()->id(), 'member.added', 'user', $user->id
+            );
         });
 
         return response()->json([
@@ -297,6 +306,10 @@ class OrganizationController extends Controller
             $workspace->users()->updateExistingPivot(
                 $user->id,
                 ['role' => $validated['role']]
+            );
+
+            \App\Support\WorkspaceActivity::record(
+                $workspace->id, auth()->id(), 'member.role.updated', 'user', $user->id
             );
         });
 
@@ -340,6 +353,10 @@ class OrganizationController extends Controller
             );
 
             $workspace->users()->detach($user->id);
+
+            \App\Support\WorkspaceActivity::record(
+                $workspace->id, auth()->id(), 'member.removed', 'user', $user->id
+            );
         });
 
         return response()->json([

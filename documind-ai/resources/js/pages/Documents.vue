@@ -33,6 +33,13 @@ import EditDocumentModal from '../components/documents/EditDocumentModal.vue';
 
 import ToastNotification from '../components/common/ToastNotification.vue';
 
+import DocumentActionsMenu from '../components/documents/DocumentActionsMenu.vue';
+import DocumentBulkToolbar from '../components/documents/DocumentBulkToolbar.vue';
+import DocumentConfirmModal from '../components/documents/DocumentConfirmModal.vue';
+import PdfViewerModal from '../components/documents/PdfViewerModal.vue';
+import DocumentOrganizeModal from '../components/documents/DocumentOrganizeModal.vue';
+import CollectionsPanel from '../components/documents/CollectionsPanel.vue';
+
 const props = defineProps({
     organizationId: {
         type: Number,
@@ -49,6 +56,20 @@ const props = defineProps({
 });
 
 const documents = ref([]);
+
+const selectedIds = ref([]);
+const previewDocument = ref(null);
+const organizingDocument = ref(null);
+const organizeLoading = ref(false);
+const organizeError = ref('');
+const confirmAction = ref(null);
+const actionLoading = ref(false);
+const actionError = ref('');
+const collections = ref([]);
+const collectionsError = ref('');
+const showCollections = ref(false);
+const collectionFilter = ref('all');
+const tagFilter = ref('all');
 
 const selectedDocumentId = ref(null);
 const editingDocument = ref(null);
@@ -156,6 +177,8 @@ const activeFilterCount = computed(() =>
         authorFilter.value !== 'all',
         dateFrom.value !== '',
         dateTo.value !== '',
+        collectionFilter.value !== 'all',
+        tagFilter.value !== 'all',
     ].filter(Boolean).length
 );
 
@@ -213,6 +236,13 @@ const filteredDocuments = computed(() => {
                 && documentDate <= dateTo.value
             );
 
+        const matchesCollection = collectionFilter.value === 'all'
+            || (collectionFilter.value === 'none' && !doc.collection_id)
+            || doc.collection_id === collectionFilter.value;
+
+        const matchesTag = tagFilter.value === 'all'
+            || (doc.tags || []).includes(tagFilter.value);
+
         return (
             matchesSearch
             && matchesStatus
@@ -220,6 +250,8 @@ const filteredDocuments = computed(() => {
             && matchesAuthor
             && matchesDateFrom
             && matchesDateTo
+            && matchesCollection
+            && matchesTag
         );
     });
 
@@ -284,6 +316,19 @@ const paginatedDocuments = computed(() => {
     );
 });
 
+const selectedCount = computed(() => selectedIds.value.length);
+const allPageSelected = computed(() =>
+    paginatedDocuments.value.length > 0
+    && paginatedDocuments.value.every(doc => selectedIds.value.includes(doc.id))
+);
+const availableTags = computed(() =>
+    [...new Set(documents.value.flatMap(doc => doc.tags || []))]
+        .sort((a, b) => a.localeCompare(b))
+);
+const collectionNames = computed(() => Object.fromEntries(
+    collections.value.map(collection => [collection.id, collection.name])
+));
+
 const firstResult = computed(() =>
     filteredDocuments.value.length
         ? (currentPage.value - 1) * pageSize.value + 1
@@ -307,6 +352,10 @@ function clearFilters() {
     dateFrom.value = '';
     dateTo.value = '';
 
+    collectionFilter.value = 'all';
+    tagFilter.value = 'all';
+    clearSelection();
+
     sortBy.value = 'newest';
     currentPage.value = 1;
 }
@@ -328,11 +377,19 @@ watch(
         dateTo,
         sortBy,
         pageSize,
+        collectionFilter,
+        tagFilter,
     ],
     () => {
         currentPage.value = 1;
+        clearSelection();
     }
 );
+
+watch(documents, items => {
+    const existingIds = new Set(items.map(item => item.id));
+    selectedIds.value = selectedIds.value.filter(id => existingIds.has(id));
+});
 
 watch(totalPages, pages => {
     if (currentPage.value > pages) {
@@ -620,6 +677,150 @@ async function saveDocumentMetadata(data) {
     }
 }
 
+function toggleSelection(id) {
+    if (actionLoading.value) return;
+    if (selectedIds.value.includes(id)) {
+        selectedIds.value = selectedIds.value.filter(item => item !== id);
+    } else {
+        selectedIds.value = [...selectedIds.value, id];
+    }
+}
+
+function toggleAllPage() {
+    if (actionLoading.value) return;
+    const ids = paginatedDocuments.value.map(doc => doc.id);
+    if (allPageSelected.value) {
+        selectedIds.value = selectedIds.value.filter(id => !ids.includes(id));
+    } else {
+        selectedIds.value = [...new Set([...selectedIds.value, ...ids])];
+    }
+}
+
+function clearSelection() { selectedIds.value = []; }
+
+function requestAction(action, ids) {
+    if (!ids.length || actionLoading.value) return;
+    if (action === 'delete' && !canDelete.value) return;
+    if (action === 'reprocess' && !canEditMetadata.value) return;
+    if (ids.length > 50) {
+        notify('Select a maximum of 50 documents.', 'error');
+        return;
+    }
+    actionError.value = '';
+    confirmAction.value = { action, ids: [...ids] };
+}
+
+function closeConfirmation() {
+    if (actionLoading.value) return;
+    confirmAction.value = null;
+    actionError.value = '';
+}
+
+async function executeAction() {
+    if (!confirmAction.value || actionLoading.value) return;
+    actionLoading.value = true;
+    actionError.value = '';
+    const action = confirmAction.value.action;
+    const ids = confirmAction.value.ids;
+    try {
+        const response = await documentService.bulk(props.organizationId, action, ids);
+        if (disposed) return;
+        const successfulIds = response.data.results
+            .filter(item => item.success).map(item => item.id);
+        selectedIds.value = selectedIds.value.filter(id => !successfulIds.includes(id));
+        confirmAction.value = null;
+        const successful = response.data.successful;
+        const failed = response.data.failed;
+        if (failed) {
+            notify(`${successful} completed, ${failed} failed.`, 'error');
+        } else {
+            notify(action === 'delete'
+                ? `${successful} document(s) deleted.`
+                : `${successful} document(s) queued for reprocessing.`);
+        }
+        await refreshDocuments();
+        await loadCollections();
+    } catch (err) {
+        actionError.value = err.response?.data?.message
+            || 'Unable to complete document action.';
+    } finally { actionLoading.value = false; }
+}
+
+async function loadCollections() {
+    collectionsError.value = '';
+    try {
+        const response = await documentService.getCollections(props.organizationId);
+        if (disposed) return;
+        collections.value = response.data;
+        if (collectionFilter.value !== 'all' && collectionFilter.value !== 'none'
+            && !collections.value.some(item => item.id === collectionFilter.value)) {
+            collectionFilter.value = 'all';
+        }
+    } catch {
+        if (!disposed) collectionsError.value = 'Unable to load collections.';
+    }
+}
+
+async function refreshCollections() {
+    await loadCollections();
+    await refreshDocuments();
+}
+
+function openOrganize(document) {
+    if (!canEditMetadata.value) return;
+    organizeError.value = '';
+    organizingDocument.value = { ...document };
+}
+function closeOrganize() {
+    if (organizeLoading.value) return;
+    organizingDocument.value = null;
+    organizeError.value = '';
+}
+
+async function saveOrganizationData(data) {
+    if (!organizingDocument.value || organizeLoading.value
+        || !canEditMetadata.value) return;
+    organizeLoading.value = true;
+    organizeError.value = '';
+    try {
+        const response = await documentService.organize(
+            props.organizationId, organizingDocument.value.id, data
+        );
+        if (disposed) return;
+        documents.value = documents.value.map(doc =>
+            doc.id === response.data.id ? { ...doc, ...response.data } : doc
+        );
+        organizingDocument.value = null;
+        notify('Document organization updated.');
+        await refreshCollections();
+    } catch (err) {
+        organizeError.value = err.response?.data?.errors?.collection_id?.[0]
+            || err.response?.data?.message || 'Unable to organize document.';
+    } finally { organizeLoading.value = false; }
+}
+
+function handleDocumentAction(action, document) {
+    switch (action) {
+        case 'details':
+            openDocumentDetails(document); break;
+        case 'edit':
+            openEditDocument(document); break;
+        case 'preview':
+            previewDocument.value = document; break;
+        case 'download':
+            window.location.href = documentService.downloadUrl(
+                props.organizationId, document.id
+            );
+            break;
+        case 'reprocess':
+            requestAction('reprocess', [document.id]); break;
+        case 'delete':
+            requestAction('delete', [document.id]); break;
+        case 'organize':
+            openOrganize(document); break;
+    }
+}
+
 onMounted(async () => {
 
     if (props.autoOpenUpload && canUpload.value) {
@@ -629,6 +830,8 @@ onMounted(async () => {
 
     await loadDocuments();
 
+    await loadCollections();
+
     if (disposed) return;
 
     polling = setInterval(() => {
@@ -637,6 +840,8 @@ onMounted(async () => {
             processingCount.value > 0
             && !uploading.value
             && !metadataLoading.value
+            && !actionLoading.value
+            && !organizeLoading.value
             && !disposed
         ) {
             loadDocuments();
@@ -801,6 +1006,12 @@ onUnmounted(() => {
 
                 </button>
 
+                <button type="button" class="document-toolbar-button"
+                    :class="{ active: showCollections }"
+                    @click="showCollections = !showCollections">
+                    Collections
+                </button>
+
                 <button
                     type="button"
                     class="document-toolbar-button"
@@ -811,6 +1022,13 @@ onUnmounted(() => {
                 </button>
 
             </div>
+
+            <CollectionsPanel v-if="showCollections"
+                :organization-id="organizationId" :collections="collections"
+                :can-edit="canEditMetadata" @changed="refreshCollections" @notify="notify" />
+            <p v-if="collectionsError" class="dm-management-error">
+                {{ collectionsError }}
+            </p>
 
             <!-- Advanced filters -->
 
@@ -892,6 +1110,25 @@ onUnmounted(() => {
 
                 </div>
 
+                <div class="document-filter-field">
+                    <label for="collection-filter">Collection</label>
+                    <select id="collection-filter" v-model="collectionFilter">
+                        <option value="all">All collections</option>
+                        <option value="none">Uncategorized</option>
+                        <option v-for="collection in collections" :key="collection.id"
+                            :value="collection.id">{{ collection.name }}</option>
+                    </select>
+                </div>
+                <div class="document-filter-field">
+                    <label for="tag-filter">Tag</label>
+                    <select id="tag-filter" v-model="tagFilter">
+                        <option value="all">All tags</option>
+                        <option v-for="tag in availableTags" :key="tag" :value="tag">
+                            {{ tag }}
+                        </option>
+                    </select>
+                </div>
+
                 <p
                     v-if="invalidDateRange"
                     class="document-filter-error"
@@ -920,12 +1157,22 @@ onUnmounted(() => {
 
             </div>
 
+            <DocumentBulkToolbar :count="selectedCount" :can-delete="canDelete"
+                :can-edit="canEditMetadata" :loading="actionLoading"
+                @clear="clearSelection" @delete="requestAction('delete', selectedIds)"
+                @reprocess="requestAction('reprocess', selectedIds)" />
+
             <div class="table-scroll">
 
                 <table class="document-table">
 
                     <thead>
                         <tr>
+                            <th class="dm-checkbox-column">
+                                <input v-if="canEditMetadata || canDelete" type="checkbox"
+                                    aria-label="Select all documents on this page"
+                                    :checked="allPageSelected" :disabled="actionLoading" @change="toggleAllPage" />
+                            </th>
                             <th>Document name</th>
                             <th>Size</th>
                             <th>Pages</th>
@@ -943,6 +1190,12 @@ onUnmounted(() => {
                             v-for="doc in paginatedDocuments"
                             :key="doc.id"
                         >
+
+                            <td class="dm-checkbox-column">
+                                <input v-if="canEditMetadata || canDelete" type="checkbox"
+                                    :aria-label="'Select ' + doc.title" :checked="selectedIds.includes(doc.id)"
+                                    :disabled="actionLoading" @change="toggleSelection(doc.id)" />
+                            </td>
 
                             <td>
                                 <div class="document-name">
@@ -967,6 +1220,16 @@ onUnmounted(() => {
                                         >
                                             {{ doc.original_name }}
                                         </small>
+
+                                        <div v-if="doc.collection_id || doc.tags?.length" class="dm-document-labels">
+                                            <span v-if="doc.collection_id" class="dm-collection-label">
+                                                {{ collectionNames[doc.collection_id] || 'Collection' }}
+                                            </span>
+                                            <span v-for="tag in (doc.tags || []).slice(0, 3)" :key="tag" class="dm-tag">
+                                                {{ tag }}
+                                            </span>
+                                            <small v-if="(doc.tags || []).length > 3">+{{ doc.tags.length - 3 }}</small>
+                                        </div>
                                     </div>
 
                                 </div>
@@ -1010,44 +1273,9 @@ onUnmounted(() => {
 
                             <td>
                                 <div class="document-actions">
-
-                                    <button
-                                        type="button"
-                                        class="document-details-action"
-                                        @click="openDocumentDetails(doc)"
-                                    >
-                                        Details
-                                    </button>
-
-                                    <button
-                                        v-if="canEditMetadata"
-                                        type="button"
-                                        class="document-edit-action"
-                                        @click="openEditDocument(doc)"
-                                    >
-                                        Edit
-                                    </button>
-
-                                    <a
-                                        :href="documentService.downloadUrl(
-                                            organizationId,
-                                            doc.id
-                                        )"
-                                    >
-                                        Download
-                                    </a>
-
-                                    <button
-                                        v-if="canDelete"
-                                        :disabled="
-                                         ['pending', 'processing'].includes(doc.status)
-                                       || doc.embedding_status === 'processing'
-                                        "
-                                        @click="deleteDocument(doc)"
-                                    >
-                                        Delete
-                                    </button>
-
+                                    <DocumentActionsMenu :document="doc" :can-edit="canEditMetadata"
+                                        :can-delete="canDelete" :disabled="actionLoading"
+                                        @action="handleDocumentAction" />
                                 </div>
                             </td>
 
@@ -1055,7 +1283,7 @@ onUnmounted(() => {
 
                         <tr v-if="!filteredDocuments.length">
 
-                            <td colspan="8">
+                            <td colspan="9">
 
                                 <div class="empty-documents">
 
@@ -1302,6 +1530,18 @@ onUnmounted(() => {
             @close="closeEditDocument"
             @submit="saveDocumentMetadata"
         />
+
+        <DocumentConfirmModal v-if="confirmAction" :action="confirmAction.action"
+            :count="confirmAction.ids.length" :loading="actionLoading" :error="actionError"
+            @close="closeConfirmation" @confirm="executeAction" />
+
+        <PdfViewerModal v-if="previewDocument" :document="previewDocument"
+            :organization-id="organizationId" @close="previewDocument = null" />
+
+        <DocumentOrganizeModal v-if="organizingDocument" :key="organizingDocument.id"
+            :document="organizingDocument" :collections="collections"
+            :loading="organizeLoading" :error="organizeError"
+            @close="closeOrganize" @submit="saveOrganizationData" />
 
         <ToastNotification
             :message="toast.message"

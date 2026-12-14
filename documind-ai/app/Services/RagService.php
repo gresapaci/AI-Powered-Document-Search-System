@@ -30,7 +30,7 @@ class RagService
 
         // 1. Retrieve relevant document chunks.
 
-        $chunks = $this->hybridSearch->search(
+        $chunks = app(\App\Services\AdvancedRetrievalService::class)->search(
             $user,
             $organization,
             $question,

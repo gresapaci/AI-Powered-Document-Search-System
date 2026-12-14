@@ -30,6 +30,8 @@ class Document extends Model
         'status',
         'error_message',
         'processed_at',
+        'collection_id',
+        'tags',
     ];
 
     protected $hidden = [
@@ -53,6 +55,7 @@ class Document extends Model
             'file_size' => 'integer',
             'page_count' => 'integer',
             'word_count' => 'integer',
+            'tags' => 'array',
         ];
     }
 
@@ -72,5 +75,10 @@ class Document extends Model
     public function chunks()
     {
         return $this->hasMany(DocumentChunk::class);
+    }
+
+    public function collection(): BelongsTo
+    {
+        return $this->belongsTo(DocumentCollection::class, 'collection_id');
     }
 }

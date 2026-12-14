@@ -22,9 +22,8 @@ class OllamaChatService
     ): array {
 
         return [
-            'model' => config(
-                'services.ollama.chat_model'
-            ),
+            'model' => app(\App\Support\ChatModelChoice::class)->model
+                ?? config('services.ollama.chat_model'),
 
             'messages' => $messages,
 

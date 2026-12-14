@@ -25,6 +25,11 @@ class Organization extends Model
         return $this->hasMany(Document::class);
     }
 
+    public function collections()
+    {
+        return $this->hasMany(DocumentCollection::class);
+    }
+
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class)

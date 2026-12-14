@@ -10,5 +10,6 @@ import '../css/workspaceSettings.css';
 import '../css/theme.css';
 import '../css/advancedDocuments.css';
 import '../css/documentModals.css';
+import '../css/documentManagement.css';
 
 createApp(App).mount('#app');
