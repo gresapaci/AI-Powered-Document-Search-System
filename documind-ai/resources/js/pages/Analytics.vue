@@ -1040,7 +1040,7 @@ onBeforeUnmount(() => {
 
                         <Line
                             :data="searchActivityData"
-                          :options="themedModelDistributionOptions"
+                          :options="themedSearchActivityOptions"
                             aria-label="Daily search activity"
                         />
 
@@ -1072,7 +1072,7 @@ onBeforeUnmount(() => {
 
                             <Doughnut
                                 :data="modelDistributionData"
-                                :options="modelDistributionOptions"
+                                :options="themedModelDistributionOptions"
                                 aria-label="AI model distribution"
                             />
 
@@ -1161,7 +1161,7 @@ onBeforeUnmount(() => {
 
                     <Line
                         :data="performanceData"
-                        :options="performanceOptions"
+                        :options="themedPerformanceOptions"
                         aria-label="AI search performance trends"
                     />
 
@@ -1234,7 +1234,7 @@ onBeforeUnmount(() => {
 
                         <Bar
                             :data="tokenUsageData"
-                            :options="tokenUsageOptions"
+                            :options="themedTokenUsageOptions"
                             aria-label="Daily input and output token usage"
                         />
 

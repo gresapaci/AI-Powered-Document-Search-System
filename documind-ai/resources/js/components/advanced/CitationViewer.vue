@@ -124,32 +124,135 @@ onBeforeUnmount(() => {
 <template>
     <Teleport to="body">
         <div class="dm-adv-overlay" @click.self="emit('close')">
-            <section class="dm-adv-viewer" role="dialog" aria-modal="true"
-                aria-label="PDF citation viewer">
+            <section
+                class="dm-adv-viewer dm-pdf-polished"
+                role="dialog"
+                aria-modal="true"
+                aria-label="PDF document viewer"
+            >
                 <header class="dm-adv-viewer-header">
-                    <strong>{{ source.title }}</strong>
-                    <a :href="preview + '#page=' + page" target="_blank" rel="noopener noreferrer">Open PDF</a>
-                    <a :href="download">Download</a>
-                    <button ref="closeButton" type="button" @click="emit('close')">Close</button>
+
+                    <div class="dm-pdf-polished-identity">
+
+                        <div class="dm-pdf-polished-icon">
+                            PDF
+                        </div>
+
+                        <div class="dm-pdf-polished-title">
+
+                            <strong>{{ source.title }}</strong>
+
+                            <small>
+                                {{ source.content
+                                    ? 'Citation reference'
+                                    : 'Document preview' }}
+                            </small>
+
+                        </div>
+
+                    </div>
+
+                    <div class="dm-pdf-polished-actions">
+
+                        <a
+                            :href="preview + '#page=' + page"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            Open PDF ↗
+                        </a>
+
+                        <a :href="download">
+                            Download
+                        </a>
+
+                        <button
+                            ref="closeButton"
+                            type="button"
+                            aria-label="Close PDF viewer"
+                            @click="emit('close')"
+                        >
+                            ×
+                        </button>
+
+                    </div>
+
                 </header>
-                <div class="dm-adv-toolbar">
-                    <button :disabled="busy || page <= 1" @click="changePage(-1)">Previous</button>
-                    <span>{{ page }} / {{ pdf?.numPages || '--' }}</span>
-                    <button :disabled="busy || !pdf || page >= pdf.numPages"
-                        @click="changePage(1)">Next</button>
-                    <button :disabled="busy" @click="zoom(-.15)">-</button>
-                    <span>{{ Math.round(scale * 100) }}%</span>
-                    <button :disabled="busy" @click="zoom(.15)">+</button>
+                <div class="dm-adv-toolbar dm-pdf-polished-toolbar">
+
+                    <div class="dm-pdf-control-group">
+
+                        <button
+                            type="button"
+                            aria-label="Previous page"
+                            :disabled="busy || page <= 1"
+                            @click="changePage(-1)"
+                        >
+                            ‹
+                        </button>
+
+                        <span class="dm-pdf-control-value">
+                            {{ page }} / {{ pdf?.numPages || '--' }}
+                        </span>
+
+                        <button
+                            type="button"
+                            aria-label="Next page"
+                            :disabled="busy || !pdf || page >= pdf.numPages"
+                            @click="changePage(1)"
+                        >
+                            ›
+                        </button>
+
+                    </div>
+
+                    <div class="dm-pdf-toolbar-divider"></div>
+
+                    <div class="dm-pdf-control-group">
+
+                        <button
+                            type="button"
+                            aria-label="Zoom out"
+                            :disabled="busy || !pdf || scale <= .6"
+                            @click="zoom(-.15)"
+                        >
+                            −
+                        </button>
+
+                        <span class="dm-pdf-control-value">
+                            {{ Math.round(scale * 100) }}%
+                        </span>
+
+                        <button
+                            type="button"
+                            aria-label="Zoom in"
+                            :disabled="busy || !pdf || scale >= 2"
+                            @click="zoom(.15)"
+                        >
+                            +
+                        </button>
+
+                    </div>
+
                 </div>
                 <div class="dm-adv-pdf-scroll">
                     <p v-if="error" role="alert">{{ error }}</p>
                     <p v-else-if="busy" role="status">Loading PDF...</p>
                     <div ref="host" class="dm-adv-pdf-canvas"></div>
                 </div>
-                <footer class="dm-adv-viewer-footer">
-                    <small>{{ matchStatus }}</small>
-                    <details v-if="source.content"><summary>Original retrieved passage</summary>
-                        <p>{{ source.content }}</p></details>
+                <footer
+                    v-if="source.content"
+                    class="dm-adv-viewer-footer dm-pdf-polished-footer"
+                >
+                    <small role="status">
+                        {{ matchStatus }}
+                    </small>
+
+                    <details>
+                        <summary>Original retrieved passage</summary>
+
+                        <p>{{ source.content }}</p>
+                    </details>
                 </footer>
             </section>
         </div>

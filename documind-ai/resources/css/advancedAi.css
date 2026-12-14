@@ -654,3 +654,25 @@ html[data-theme="dark"] .dm-scope-validation {
     opacity: 0.45;
     cursor: not-allowed;
 }
+
+/* AI Conversations - remove inner input border */
+.dm-adv-composer textarea,
+.dm-adv-composer input,
+.dm-adv-input,
+.dm-adv-input textarea {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent;
+}
+
+.dm-adv-composer textarea:focus,
+.dm-adv-composer input:focus,
+.dm-adv-input:focus,
+.dm-adv-input textarea:focus,
+.dm-adv-composer:focus-within,
+.dm-adv-input:focus-within {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+}

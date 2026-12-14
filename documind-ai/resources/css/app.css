@@ -1789,3 +1789,25 @@ button:disabled {
     background: #fca5a5;
     cursor: not-allowed;
 }
+
+/* AI Search - remove ugly inner border */
+.ai-query-card textarea,
+.ai-query-input,
+.ai-search-box textarea,
+.ai-search-box input {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent;
+}
+
+.ai-query-card textarea:focus,
+.ai-query-input:focus,
+.ai-search-box textarea:focus,
+.ai-search-box input:focus,
+.ai-query-card:focus-within,
+.ai-search-box:focus-within {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+}

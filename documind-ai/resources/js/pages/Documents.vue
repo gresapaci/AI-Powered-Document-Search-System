@@ -32,6 +32,7 @@ import DocumentDetailsModal from '../components/documents/DocumentDetailsModal.v
 import EditDocumentModal from '../components/documents/EditDocumentModal.vue';
 
 import ToastNotification from '../components/common/ToastNotification.vue';
+import NavigationIcon from '../components/layout/NavigationIcon.vue';
 
 import DocumentActionsMenu from '../components/documents/DocumentActionsMenu.vue';
 import DocumentBulkToolbar from '../components/documents/DocumentBulkToolbar.vue';
@@ -866,10 +867,14 @@ onUnmounted(() => {
         <div class="documents-heading">
 
             <div>
-                <h1>Document Repository</h1>
+                <span class="dm-documents-eyebrow">
+                    KNOWLEDGE BASE
+                </span>
+
+                <h1>Documents</h1>
 
                 <p class="muted">
-                    Manage your organization's knowledge.
+                    Manage, organize and explore your knowledge base.
                 </p>
             </div>
 
@@ -884,34 +889,92 @@ onUnmounted(() => {
         </div>
 
        
-<div class="workspace-stats">
+        <div class="workspace-stats dm-document-stats">
 
-    <div class="stat-card">
-        <span>Total documents</span>
-        <h2>{{ documents.length }}</h2>
-    </div>
+            <!-- Total documents -->
+            <div class="stat-card">
 
-    <div class="stat-card">
-        <span>AI Ready</span>
-        <h2 class="ready-text">
-            {{ aiReadyCount }}
-        </h2>
-    </div>
+                <div class="dm-doc-stat-icon dm-doc-stat-total">
+                    <NavigationIcon name="documents" />
+                </div>
 
-    <div class="stat-card">
-        <span>Total chunks</span>
-        <h2>{{ totalChunks }}</h2>
-    </div>
+                <span>Total documents</span>
 
-    <div class="stat-card">
-        <span>Processing</span>
-        <h2 class="processing-text">
-            {{ processingCount }}
-        </h2>
-    </div>
+                <h2>{{ documents.length }}</h2>
 
-</div>
+                <small>Documents in this workspace</small>
 
+            </div>
+
+            <!-- AI Ready -->
+            <div class="stat-card">
+
+                <div class="dm-doc-stat-icon dm-doc-stat-ready">
+                    <svg width="21" height="21"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="m8 12 3 3 5-6"/>
+                    </svg>
+                </div>
+
+                <span>AI Ready</span>
+
+                <h2 class="ready-text">
+                    {{ aiReadyCount }}
+                </h2>
+
+                <small>Available for AI search</small>
+
+            </div>
+
+            <!-- Total chunks -->
+            <div class="stat-card">
+
+                <div class="dm-doc-stat-icon dm-doc-stat-chunks">
+                    <NavigationIcon name="tools" />
+                </div>
+
+                <span>Total chunks</span>
+
+                <h2>{{ totalChunks }}</h2>
+
+                <small>Extracted document chunks</small>
+
+            </div>
+
+            <!-- Processing -->
+            <div class="stat-card">
+
+                <div class="dm-doc-stat-icon dm-doc-stat-processing">
+                    <svg width="21" height="21"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="M12 7v5l3 2"/>
+                    </svg>
+                </div>
+
+                <span>Processing</span>
+
+                <h2 class="processing-text">
+                    {{ processingCount }}
+                </h2>
+
+                <small>Awaiting or undergoing processing</small>
+
+            </div>
+
+        </div>
 
         <p
             v-if="error && !showUpload"
@@ -921,6 +984,17 @@ onUnmounted(() => {
         </p>
 
         <div class="document-table-card">
+
+            <div class="dm-document-library-heading">
+                <div>
+                    <h2>Document library</h2>
+                    <p>Browse and manage your workspace documents.</p>
+                </div>
+
+                <span class="dm-library-count">
+                    {{ documents.length }} documents
+                </span>
+            </div>
 
             <div class="advanced-document-toolbar">
 

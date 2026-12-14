@@ -1,0 +1,180 @@
+/* =========================================
+   DOCUMIND AI — DESIGN SYSTEM
+========================================= */
+
+:root {
+    /* Brand */
+    --dm-primary: #6366f1;
+    --dm-primary-hover: #4f46e5;
+    --dm-primary-active: #4338ca;
+    --dm-on-primary: #ffffff;
+
+    /* Backgrounds */
+    --dm-bg: #f8fafc;
+    --dm-surface: #ffffff;
+    --dm-surface-secondary: #f1f5f9;
+    --dm-input-bg: #ffffff;
+    --dm-hover: #f1f5f9;
+
+    /* Typography */
+    --dm-text: #18181b;
+    --dm-text-secondary: #475569;
+    --dm-text-muted: #64748b;
+
+    /* Borders */
+    --dm-border: #e2e8f0;
+    --dm-border-strong: #cbd5e1;
+
+    /* Accent */
+    --dm-accent-text: #4f46e5;
+    --dm-accent-soft: #eef2ff;
+    --dm-accent-border: #c7d2fe;
+    --dm-focus-ring: rgba(99, 102, 241, 0.25);
+
+    /* Success */
+    --dm-success: #15803d;
+    --dm-success-bg: #f0fdf4;
+    --dm-success-border: #bbf7d0;
+
+    /* Warning */
+    --dm-warning: #92400e;
+    --dm-warning-bg: #fffbeb;
+    --dm-warning-border: #fde68a;
+
+    /* Danger */
+    --dm-danger: #b91c1c;
+    --dm-danger-bg: #fef2f2;
+    --dm-danger-border: #fecaca;
+
+    /* Border radius */
+    --dm-radius-xs: 4px;
+    --dm-radius-sm: 6px;
+    --dm-radius-md: 8px;
+    --dm-radius-lg: 12px;
+    --dm-radius-xl: 16px;
+    --dm-radius-full: 999px;
+
+    /* Spacing */
+    --dm-space-1: 4px;
+    --dm-space-2: 8px;
+    --dm-space-3: 12px;
+    --dm-space-4: 16px;
+    --dm-space-5: 20px;
+    --dm-space-6: 24px;
+    --dm-space-8: 32px;
+    --dm-space-10: 40px;
+    --dm-space-12: 48px;
+
+    /* Typography scale */
+    --dm-font-xs: 12px;
+    --dm-font-sm: 13px;
+    --dm-font-base: 14px;
+    --dm-font-md: 16px;
+    --dm-font-lg: 18px;
+    --dm-font-xl: 20px;
+    --dm-font-2xl: 24px;
+    --dm-font-3xl: 30px;
+
+    --dm-weight-normal: 400;
+    --dm-weight-medium: 500;
+    --dm-weight-semibold: 600;
+    --dm-weight-bold: 700;
+
+    /* Shadows */
+    --dm-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.04);
+    --dm-shadow-md: 0 5px 20px rgba(0, 0, 0, 0.07);
+    --dm-shadow-lg: 0 12px 35px rgba(0, 0, 0, 0.12);
+
+    /* Motion */
+    --dm-transition-fast: 150ms ease;
+    --dm-transition-normal: 200ms ease;
+
+    /* Controls */
+    --dm-control-height: 40px;
+}
+
+
+/* =========================================
+   MIDNIGHT BLACK
+========================================= */
+
+html[data-theme="dark"] {
+    --dm-primary: #6366f1;
+    --dm-primary-hover: #4f46e5;
+    --dm-primary-active: #4338ca;
+    --dm-on-primary: #ffffff;
+
+    --dm-bg: #09090b;
+    --dm-surface: #19191c;
+    --dm-surface-secondary: #111113;
+    --dm-input-bg: #141416;
+    --dm-hover: #222225;
+
+    --dm-text: #fafafa;
+    --dm-text-secondary: #a1a1aa;
+    --dm-text-muted: #a1a1aa;
+
+    --dm-border: #2c2c30;
+    --dm-border-strong: #3f3f46;
+
+    --dm-accent-text: #a5b4fc;
+    --dm-accent-soft: #22223a;
+    --dm-accent-border: #433c78;
+    --dm-focus-ring: rgba(129, 140, 248, 0.30);
+
+    --dm-success: #86efac;
+    --dm-success-bg: #14251c;
+    --dm-success-border: #244b32;
+
+    --dm-warning: #fcd34d;
+    --dm-warning-bg: #2c2417;
+    --dm-warning-border: #554326;
+
+    --dm-danger: #fca5a5;
+    --dm-danger-bg: #301b1e;
+    --dm-danger-border: #633138;
+
+    --dm-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15);
+    --dm-shadow-md: 0 5px 20px rgba(0, 0, 0, 0.25);
+    --dm-shadow-lg: 0 12px 35px rgba(0, 0, 0, 0.4);
+}
+
+
+/* =========================================
+   REDUCED MOTION
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --dm-transition-fast: 0ms;
+        --dm-transition-normal: 0ms;
+    }
+}
+
+/* Application shell tokens */
+
+:root {
+    --dm-nav-shell: #ffffff;
+    --dm-nav-text: #475569;
+    --dm-nav-text-active: #4338ca;
+    --dm-nav-hover: #f1f5f9;
+    --dm-nav-selected: #eef2ff;
+    --dm-nav-icon: #64748b;
+    --dm-nav-icon-active: #6366f1;
+    --dm-nav-border: #e2e8f0;
+    --dm-nav-input: #f8fafc;
+    --dm-nav-heading: #18181b;
+}
+
+html[data-theme="dark"] {
+    --dm-nav-shell: #111113;
+    --dm-nav-text: #a1a1aa;
+    --dm-nav-text-active: #c7d2fe;
+    --dm-nav-hover: #222225;
+    --dm-nav-selected: #25253b;
+    --dm-nav-icon: #a1a1aa;
+    --dm-nav-icon-active: #818cf8;
+    --dm-nav-border: #2c2c30;
+    --dm-nav-input: #19191c;
+    --dm-nav-heading: #fafafa;
+}

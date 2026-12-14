@@ -67,18 +67,34 @@ async function openChat(id) {
     finally { if (!disposed && token === chatGeneration) loadingChat.value = false; }
 }
 async function newChat() {
-    if (!retry && scopeError.value) {
-    error.value = scopeError.value;
-    return;
-}
+    if (busy.value || loadingChat.value) return;
+
+    const token = ++chatGeneration;
+
     loadingChat.value = true;
+    error.value = '';
+
     try {
         const { data } = await api.createChat(org);
-        if (disposed) return;
-        active.value = data.id; turns.value = []; query.value = '';
+
+        if (disposed || token !== chatGeneration) return;
+
+        active.value = data.id;
+        turns.value = [];
+        query.value = '';
+        draft.value = '';
+
         await loadChats();
-    } catch (e) { if (!disposed) error.value = apiError(e); }
-    finally { if (!disposed) loadingChat.value = false; }
+
+    } catch (e) {
+        if (!disposed && token === chatGeneration) {
+            error.value = apiError(e);
+        }
+    } finally {
+        if (!disposed && token === chatGeneration) {
+            loadingChat.value = false;
+        }
+    }
 }
 async function rename() {
     if (!active.value || busy.value || loadingChat.value) return;
@@ -106,6 +122,15 @@ function toggleDocument(id) {
 }
 async function send(retry = null) {
     if (busy.value || loadingChat.value || !active.value) return;
+
+    if (!retry && !canSend.value) {
+        if (scopeError.value) {
+            error.value = scopeError.value;
+        }
+
+        return;
+    }
+
     const question = retry?.question || draft.value.trim() || 'Suggest questions about the selected sources.';
     const selectedMode = retry?.mode || mode.value;
     const ids = retry ? retry.scope : [...selected.value];
@@ -181,11 +206,43 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); clearInterval(inte
 </script>
 
 <template>
-    <section class="workspace-content dm-adv-page">
-        <header class="dm-adv-heading"><div><small>DOCUMENT INTELLIGENCE</small>
-            <h1>AI Conversations</h1><p>Ask, compare and summarize with cited sources.</p></div>
-            <div class="dm-adv-toolbar"><button @click="tab = 'chat'">Chats</button>
-                <button @click="tab = 'summary'">Summaries</button></div></header>
+    <section class="workspace-content dm-adv-page dm-ai-conversations-page">
+        <header class="dm-adv-heading">
+
+            <div>
+                <small>DOCUMENT INTELLIGENCE</small>
+
+                <h1>AI Conversations</h1>
+
+                <p>
+                    Ask questions, compare documents and
+                    generate summaries with cited sources.
+                </p>
+            </div>
+
+            <div class="dm-ai-mode-tabs">
+
+                <button
+                    type="button"
+                    :class="{ selected: tab === 'chat' }"
+                    :aria-pressed="tab === 'chat'"
+                    @click="tab = 'chat'"
+                >
+                    Chats
+                </button>
+
+                <button
+                    type="button"
+                    :class="{ selected: tab === 'summary' }"
+                    :aria-pressed="tab === 'summary'"
+                    @click="tab = 'summary'"
+                >
+                    Summaries
+                </button>
+
+            </div>
+
+        </header>
         <p v-if="error" class="dm-adv-error" role="alert">{{ error }}</p>
         <div class="dm-adv-panel dm-adv-scope">
             <h3>Source selection</h3>
@@ -199,9 +256,28 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); clearInterval(inte
                     <option :value="null">No collection filter</option><option v-for="c in collections" :key="c.id" :value="c.id">{{ c.name }}</option>
                 </select></label>
                 <div class="dm-adv-choice-grid"><label v-for="doc in choices" :key="doc.id">
-                    <input type="checkbox" :checked="selected.includes(doc.id)" :disabled="busy" @change="toggleDocument(doc.id)"> {{ doc.title }}
+                    <input
+                        type="checkbox"
+                        :checked="selected.includes(doc.id)"
+                        :disabled="
+                            busy ||
+                            (
+                                selected.length >= 5 &&
+                                !selected.includes(doc.id)
+                            )
+                        "
+                        @change="toggleDocument(doc.id)"
+                    > {{ doc.title }}
                 </label></div>
-                <div class="dm-adv-toolbar"><small>{{ selected.length }} selected · no selection = entire workspace</small>
+                <div class="dm-adv-toolbar"><small class="dm-ai-scope-description">
+                        {{
+                            collection
+                                ? 'Searching within the selected collection'
+                                : selected.length
+                                    ? `${selected.length} of 5 documents selected`
+                                    : 'No selection — entire workspace for Ask mode'
+                        }}
+                    </small>
                     <button :disabled="busy" @click="selected = []; collection = null">Clear scope</button></div>
             </template>
             <template v-else><label>Document for summary <select v-model="summaryDoc"><option :value="null">Choose document</option>
@@ -209,11 +285,35 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); clearInterval(inte
         </div>
         <div v-if="tab === 'chat'" class="dm-adv-chat-layout">
             <aside class="dm-adv-panel dm-adv-chat-sidebar">
+                <div class="dm-ai-sidebar-heading">
+                    <h3>Conversations</h3>
+                    <small>Your private AI chats</small>
+                </div>
                 <button class="primary-button" :disabled="busy || loadingChat" @click="newChat">+ New chat</button>
                 <input v-model="query" placeholder="Search conversations" @keyup.enter="guard(loadChats())">
                 <button @click="guard(loadChats())">Search</button>
-                <button v-for="chat in chats" :key="chat.id" :class="{ selected: active === chat.id }"
-                    :disabled="busy" @click="openChat(chat.id)">{{ chat.title }}</button>
+                <button v-for="chat in chats" :key="chat.id" class="dm-ai-chat-item"
+                    :class="{ selected: active === chat.id }"
+                    :disabled="busy" @click="openChat(chat.id)">
+                    <span class="dm-ai-chat-item-icon" aria-hidden="true">
+                        <svg
+                            width="17"
+                            height="17"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.7"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4Z"/>
+                        </svg>
+                    </span>
+
+                    <span class="dm-ai-chat-item-title">
+                        {{ chat.title }}
+                    </span>
+                </button>
                 <div class="dm-adv-toolbar"><button :disabled="chatPage <= 1" @click="guard(loadChats(chatPage - 1))">&lt;</button>
                     {{ chatPage }}/{{ chatLast }}<button :disabled="chatPage >= chatLast" @click="guard(loadChats(chatPage + 1))">&gt;</button></div>
             </aside>
@@ -226,7 +326,19 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); clearInterval(inte
                     <p v-if="!active">Create a conversation to begin.</p>
                     <article v-for="turn in turns" :key="turn.id">
                         <div class="dm-adv-user-message">{{ turn.question }}</div>
-                        <small>DocuMind AI · {{ turn.mode }} · {{ turn.model }}</small>
+                        <div class="dm-ai-message-identity">
+
+                            <span class="dm-ai-answer-logo">D</span>
+
+                            <div>
+                                <strong>DocuMind AI</strong>
+
+                                <small>
+                                    {{ turn.mode }} · {{ turn.model }}
+                                </small>
+                            </div>
+
+                        </div>
                         <DocumentComparison
     v-if="turn.mode === 'compare'"
     :turn="turn"
@@ -251,20 +363,129 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); clearInterval(inte
                     </article>
                     <p v-if="busy" role="status">{{ status }} (validated answer will appear when ready)</p>
                 </div>
-                <form class="dm-adv-composer" @submit.prevent="send()">
-                    <div class="dm-adv-toolbar"><select v-model="mode" :disabled="busy"><option value="ask">Ask</option>
-                        <option value="compare">Compare documents</option><option value="suggest">Suggest questions</option></select>
-                        <label><input v-model="followUp" type="checkbox" :disabled="busy || mode !== 'ask'"> Follow-up context</label></div>
-                    <textarea v-model="draft" maxlength="1000" :disabled="busy || !active" rows="3" placeholder="Ask a question..."></textarea>
-                   <p
-    v-if="scopeError && !busy"
-    class="dm-scope-validation"
-    role="status"
->
-    {{ scopeError }}
-</p>
-                    <button v-if="busy" type="button" @click="stop">Stop</button>
-                    <button v-else type="submit" class="primary-button" :disabled="!canSend">Send</button>
+                <form
+                    class="dm-adv-composer"
+                    @submit.prevent="send()"
+                >
+
+                    <div class="dm-ai-composer-top">
+
+                        <label class="dm-ai-mode-control">
+
+                            <span>Mode</span>
+
+                            <select
+                                v-model="mode"
+                                :disabled="busy"
+                                aria-label="Conversation mode"
+                            >
+                                <option value="ask">
+                                    Ask
+                                </option>
+
+                                <option value="compare">
+                                    Compare documents
+                                </option>
+
+                                <option value="suggest">
+                                    Suggest questions
+                                </option>
+                            </select>
+
+                        </label>
+
+                        <label class="dm-ai-follow-up">
+                            <input
+                                v-model="followUp"
+                                type="checkbox"
+                                :disabled="busy || mode !== 'ask'"
+                            />
+
+                            Follow-up context
+                        </label>
+
+                    </div>
+
+                    <textarea
+                        v-model="draft"
+                        maxlength="1000"
+                        :disabled="busy || !active"
+                        rows="3"
+                        aria-label="Conversation question"
+                        :placeholder="
+                            mode === 'compare'
+                                ? 'What would you like to compare?'
+                                : mode === 'suggest'
+                                    ? 'Optional instructions for suggested questions...'
+                                    : 'Ask a question about your documents...'
+                        "
+                    ></textarea>
+
+                    <p
+                        v-if="scopeError && !busy"
+                        class="dm-scope-validation"
+                        role="status"
+                    >
+                        {{ scopeError }}
+                    </p>
+
+                    <p
+                        v-if="error"
+                        class="dm-adv-error"
+                    >
+                        {{ error }}
+                    </p>
+
+                    <div class="dm-ai-composer-bottom">
+
+                        <small>
+                            {{ draft.length }}/1000
+                        </small>
+
+                        <small class="dm-ai-composer-note">
+                            Verify important answers with the original sources.
+                        </small>
+
+                        <button
+                            v-if="busy"
+                            type="button"
+                            class="dm-ai-stop"
+                            @click="stop"
+                        >
+                            <span
+                                class="dm-ai-stop-icon"
+                                aria-hidden="true"
+                            ></span>
+
+                            Stop
+                        </button>
+
+                        <button
+                            v-else
+                            type="submit"
+                            class="primary-button dm-ai-send"
+                            :disabled="!canSend"
+                        >
+                            Send
+
+                            <svg
+                                width="17"
+                                height="17"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M12 19V5M5 12l7-7 7 7"/>
+                            </svg>
+
+                        </button>
+
+                    </div>
+
                 </form>
             </main>
         </div>

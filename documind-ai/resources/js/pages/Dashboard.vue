@@ -10,6 +10,8 @@ import DeleteWorkspaceModal from '../components/workspace/DeleteWorkspaceModal.v
 
 import Settings from './Settings.vue';
 import ProfileDropdown from '../components/layout/ProfileDropdown.vue';
+import NavigationIcon from '../components/layout/NavigationIcon.vue';
+import UserAvatar from '../components/common/UserAvatar.vue';
 
 import AiSearch from './AiSearch.vue';
 import AiConversations from './AiConversations.vue';
@@ -636,7 +638,11 @@ async function logout() {
 
             <div class="workspace-brand">
                 <div class="brand-icon">D</div>
-                <strong>DocuMind AI</strong>
+
+                <div class="dm-brand-identity">
+                    <strong>DocuMind AI</strong>
+                    <small>Knowledge workspace</small>
+                </div>
             </div>
 
             <div class="workspace-selector">
@@ -665,46 +671,86 @@ async function logout() {
 
             <span class="sidebar-label">WORKSPACE</span>
 
-            <nav class="workspace-navigation">
-
+            <nav
+                class="workspace-navigation"
+                aria-label="Workspace navigation"
+            >
                 <button
                     v-for="item in navigation"
                     :key="item.id"
                     type="button"
                     :class="{ active: activePage === item.id }"
+                    :aria-current="activePage === item.id ? 'page' : undefined"
                     :disabled="
                         initialLoading ||
-                        (!['overview', 'tools'].includes(item.id) &&
-                        !currentOrganization)
+                        workspaceSettingsBusy ||
+                        (
+                            !['overview', 'tools'].includes(item.id) &&
+                            !currentOrganization
+                        )
                     "
                     @click="navigate(item.id)"
                 >
-                    {{ item.label }}
+                    <NavigationIcon :name="item.id" />
+
+                    <span class="dm-navigation-label">
+                        {{ item.label }}
+                    </span>
+
+                    <span
+                        v-if="activePage === item.id"
+                        class="dm-navigation-indicator"
+                        aria-hidden="true"
+                    ></span>
                 </button>
 
-                
+                <div class="dm-navigation-divider"></div>
 
                 <button
                     type="button"
                     :class="{ active: activePage === 'settings' }"
-                    :disabled="initialLoading || !user"
+                    :aria-current="activePage === 'settings' ? 'page' : undefined"
+                    :disabled="initialLoading || workspaceSettingsBusy || !user"
                     @click="openSettings('profile')"
                 >
-                    Settings
-                </button>
+                    <NavigationIcon name="settings" />
 
+                    <span class="dm-navigation-label">
+                        Settings
+                    </span>
+
+                    <span
+                        v-if="activePage === 'settings'"
+                        class="dm-navigation-indicator"
+                        aria-hidden="true"
+                    ></span>
+                </button>
             </nav>
 
-            <div class="sidebar-bottom">
-                <strong>{{ user?.name }}</strong>
-                <small>{{ user?.email }}</small>
+            <div v-if="user" class="sidebar-bottom">
+
+                <div class="dm-sidebar-account">
+                    <UserAvatar
+                        class="dm-sidebar-avatar"
+                        :name="user.name"
+                        :src="user.profile_photo_url"
+                    />
+
+                    <div class="dm-sidebar-identity">
+                        <strong>{{ user.name }}</strong>
+                        <small>{{ user.email }}</small>
+                    </div>
+                </div>
 
                 <button
                     type="button"
+                    class="dm-sidebar-logout"
                     @click="logout"
                 >
-                    Sign out
+                    <NavigationIcon name="logout" />
+                    <span>Sign out</span>
                 </button>
+
             </div>
 
         </aside>
@@ -713,7 +759,19 @@ async function logout() {
 
             <header class="workspace-header">
 
-                <span>{{ pageTitle }}</span>
+                <div class="dm-header-breadcrumb">
+
+                    <span class="dm-header-workspace">
+                        {{ currentOrganization?.name || 'Workspace' }}
+                    </span>
+
+                    <NavigationIcon name="chevron-right" />
+
+                    <span class="dm-header-current-page">
+                        {{ pageTitle }}
+                    </span>
+
+                </div>
 
                 <div class="dm-adv-header-actions">
                     <NotificationBell
@@ -745,15 +803,66 @@ async function logout() {
 
             <section
                 v-else-if="activePage === 'overview'"
-                class="workspace-content"
+                class="workspace-content dm-overview-page"
             >
 
-                <h1>Welcome, {{ user?.name }}</h1>
+                <div class="dm-overview-welcome">
 
-                <p class="muted">
-                    Manage your organization's knowledge
-                    in one place.
-                </p>
+                    <div class="dm-overview-welcome-content">
+
+                        <span class="dm-overview-eyebrow">
+                            YOUR KNOWLEDGE HUB
+                        </span>
+
+                        <h1>
+                            Welcome back, {{ user?.name?.split(' ')[0] }}!
+                        </h1>
+
+                        <p class="dm-overview-welcome-description">
+                            Manage your knowledge, explore documents
+                            and discover insights.
+                        </p>
+
+                        <div
+                            v-if="currentOrganization"
+                            class="dm-overview-workspace-info"
+                        >
+                            <svg
+                                width="17"
+                                height="17"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.7"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <rect x="4" y="3" width="16" height="18" rx="2"/>
+                                <path d="M9 21v-4h6v4M8 7h2m4 0h2M8 11h2m4 0h2"/>
+                            </svg>
+
+                            <span>
+                                {{ currentOrganization.name }}
+                            </span>
+
+                            <span class="dm-overview-role">
+                                {{ currentOrganization.pivot?.role }}
+                            </span>
+                        </div>
+
+                    </div>
+
+                    <div
+                        class="dm-overview-decoration"
+                        aria-hidden="true"
+                    >
+                        <div></div>
+                        <div></div>
+                        <div></div>
+                    </div>
+
+                </div>
 
                 <p
                     v-if="error"

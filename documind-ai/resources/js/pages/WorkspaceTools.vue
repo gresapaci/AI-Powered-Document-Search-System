@@ -87,7 +87,7 @@ onMounted(() => {
 onBeforeUnmount(() => { disposed = true; });
 </script>
 <template>
-    <section class="workspace-content dm-adv-page">
+    <section class="workspace-content dm-adv-page dm-tools-page">
         <header class="dm-adv-heading"><div><small>WORKSPACE MANAGEMENT</small><h1>Workspace Tools</h1><p>Manage import, preferences, access and activity.</p></div></header>
         <nav class="dm-adv-toolbar dm-adv-tabs"><button v-for="[id, label] in tabs" :key="id" :class="{ selected: tab === id }" :disabled="busy" @click="chooseTab(id)">{{ label }}</button></nav>
         <p v-if="error" class="dm-adv-error" role="alert">{{ error }}</p><p v-if="success" class="dm-adv-success" role="status">{{ success }}</p><p v-if="busy" role="status">Working...</p>

@@ -413,15 +413,32 @@ const copyAnswer = async () => {
 
         <div class="ai-search-intro">
 
+            <div class="dm-ai-hero-icon">
+                <svg
+                    width="30"
+                    height="30"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/>
+                    <path d="M19 2v4M17 4h4"/>
+                </svg>
+            </div>
+
             <span class="ai-engine-label">
-                LOCAL AI ENGINE
+                INTELLIGENT DOCUMENT SEARCH
             </span>
 
-            <h1>Ask your documents</h1>
+            <h1>What would you like to discover?</h1>
 
             <p class="muted">
-                Discover answers inside your organization's
-                knowledge base.
+                Ask questions and find answers grounded
+                in your workspace documents.
             </p>
 
         </div>
@@ -694,7 +711,36 @@ const copyAnswer = async () => {
                     type="button"
                     @click="useSuggestion(suggestion)"
                 >
-                    {{ suggestion }}
+                    <span class="dm-ai-suggestion-icon">
+
+                        <svg
+                            width="21"
+                            height="21"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.7"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4Z"/>
+                            <path d="M9 10h6M9 13h4"/>
+                        </svg>
+
+                    </span>
+
+                    <span class="dm-ai-suggestion-text">
+                        {{ suggestion }}
+                    </span>
+
+                    <span
+                        class="dm-ai-suggestion-arrow"
+                        aria-hidden="true"
+                    >
+                        ↗
+                    </span>
+
                 </button>
 
             </div>
@@ -739,7 +785,21 @@ const copyAnswer = async () => {
 
                 <div class="ai-answer-header">
 
-                    <h2>AI Answer</h2>
+                    <div class="dm-ai-answer-identity">
+
+                        <span class="dm-ai-answer-logo">
+                            D
+                        </span>
+
+                        <div>
+                            <h2>AI-generated answer</h2>
+
+                            <small>
+                                DocuMind AI · Document intelligence
+                            </small>
+                        </div>
+
+                    </div>
 
                     <button
                         type="button"
@@ -981,7 +1041,10 @@ const copyAnswer = async () => {
                         <!-- Source Content -->
 
 
-<div class="source-metadata">
+<div
+    v-if="source.document_date || source.author"
+    class="source-metadata"
+>
 
     <div
         v-if="source.document_date"
