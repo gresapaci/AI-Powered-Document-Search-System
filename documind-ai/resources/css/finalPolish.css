@@ -372,16 +372,19 @@
 
 .auth-card {
     box-sizing: border-box;
-    max-width: 100%;
-    border: 1px solid var(--dm-border);
-    border-radius: var(--dm-radius-xl);
-    background: var(--dm-surface);
-    box-shadow: var(--dm-shadow-md);
+    width: 100%;
+    max-width: 440px;
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 18px;
+    padding: 36px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.19);
 }
 
 .auth-card h1 {
-    letter-spacing: -.75px;
-    color: var(--dm-text);
+    letter-spacing: -0.75px;
+    color: #f8fafc;
 }
 
 .auth-card input:not([type="checkbox"]) {
