@@ -18,6 +18,24 @@ class EmbeddingService
             ];
         }
 
+        if (config('gemini.provider') === 'gemini') {
+            $gemini = app(GeminiService::class);
+
+            $embeddings = [];
+
+            foreach ($texts as $text) {
+                $embeddings[] = $gemini->embed(
+                    $text,
+                    'RETRIEVAL_DOCUMENT'
+                );
+            }
+
+            return [
+                'embeddings' => $embeddings,
+                'tokens' => 0,
+            ];
+        }
+
         $model = config(
             'services.ollama.embedding_model'
         );
@@ -95,6 +113,13 @@ class EmbeddingService
 
     public function generateQuery(string $query): array
     {
+        if (config('gemini.provider') === 'gemini') {
+            return app(GeminiService::class)->embed(
+                $query,
+                'RETRIEVAL_QUERY'
+            );
+        }
+
         return $this->generateSingle(
             'Represent this sentence for searching relevant passages: '
             .$query

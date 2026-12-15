@@ -5,10 +5,10 @@ namespace App\Http\Controllers;
 use App\Jobs\ProcessDocument;
 use App\Models\Document;
 use App\Models\Organization;
+use App\Services\DocumentStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
 
@@ -85,7 +85,7 @@ class DocumentController extends Controller
 
         $path = $file->store(
             "organizations/{$organization->id}/documents",
-            'local'
+            DocumentStorage::diskName()
         );
 
         if (! $path) {
@@ -134,7 +134,7 @@ class DocumentController extends Controller
             });
         } catch (Throwable $exception) {
 
-            Storage::disk('local')->delete($path);
+            DocumentStorage::disk()->delete($path);
 
             throw $exception;
         }
@@ -237,12 +237,12 @@ class DocumentController extends Controller
         );
 
         abort_unless(
-            Storage::disk('local')
+            DocumentStorage::disk()
                 ->exists($document->file_path),
             404
         );
 
-        return Storage::disk('local')->download(
+        returnDocumentStorage::disk()->download(
             $document->file_path,
             $document->original_name
         );
@@ -269,7 +269,7 @@ class DocumentController extends Controller
             return $path;
         });
         try {
-            $disk = Storage::disk('local');
+            $disk = DocumentStorage::disk();
             if ($disk->exists($path) && ! $disk->delete($path)) {
                 report(new RuntimeException('Document file cleanup failed.'));
             }

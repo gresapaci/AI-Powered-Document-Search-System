@@ -3,10 +3,10 @@
 namespace App\Jobs;
 
 use App\Models\Document;
+use App\Services\DocumentStorage;
 use App\Services\PdfExtractionService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
 
@@ -50,7 +50,7 @@ class ProcessDocument implements ShouldQueue
             'error_message' => null,
         ]);
 
-        $disk = Storage::disk('local');
+        $disk = DocumentStorage::disk();
 
         if (! $disk->exists($document->file_path)) {
             throw new RuntimeException(
@@ -58,9 +58,15 @@ class ProcessDocument implements ShouldQueue
             );
         }
 
-        $result = $extractor->extract(
-            $disk->path($document->file_path)
+        $file = DocumentStorage::localFile(
+            $document->file_path
         );
+
+        try {
+            $result = $extractor->extract($file['path']);
+        } finally {
+            DocumentStorage::cleanup($file);
+        }
 
         $document->update([
             'extracted_text' => $result['text'],

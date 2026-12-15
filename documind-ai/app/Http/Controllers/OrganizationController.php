@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\DocumentStorage;
+use App\Services\MediaStorage;
+use App\Support\WorkspaceActivity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -86,7 +89,7 @@ class OrganizationController extends Controller
 
                 $workspace->update($validated);
 
-                \App\Support\WorkspaceActivity::record(
+                WorkspaceActivity::record(
                     $workspace->id, auth()->id(), 'workspace.settings.updated',
                     'organization', $workspace->id
                 );
@@ -138,11 +141,21 @@ class OrganizationController extends Controller
 
             $paths = $documents
                 ->pluck('file_path')
-                ->push($workspace->logo_path)
                 ->filter()
                 ->unique()
+                ->map(fn ($path) => [
+                    'disk' => DocumentStorage::diskName(),
+                    'path' => $path,
+                ])
                 ->values()
                 ->all();
+
+            if ($workspace->logo_path) {
+                $paths[] = [
+                    'disk' => MediaStorage::diskName(),
+                    'path' => $workspace->logo_path,
+                ];
+            }
 
             $workspace->delete();
 
@@ -150,12 +163,13 @@ class OrganizationController extends Controller
         });
 
         $cleanupFailed = false;
-
-        foreach ($paths as $path) {
+        foreach ($paths as $entry) {
 
             try {
 
-                $disk = Storage::disk('local');
+                $path = $entry['path'];
+
+                $disk = Storage::disk($entry['disk']);
 
                 if (
                     $disk->exists($path)
@@ -266,7 +280,7 @@ class OrganizationController extends Controller
                 ['role' => $validated['role']]
             );
 
-            \App\Support\WorkspaceActivity::record(
+            WorkspaceActivity::record(
                 $workspace->id, auth()->id(), 'member.added', 'user', $user->id
             );
         });
@@ -308,7 +322,7 @@ class OrganizationController extends Controller
                 ['role' => $validated['role']]
             );
 
-            \App\Support\WorkspaceActivity::record(
+            WorkspaceActivity::record(
                 $workspace->id, auth()->id(), 'member.role.updated', 'user', $user->id
             );
         });
@@ -354,7 +368,7 @@ class OrganizationController extends Controller
 
             $workspace->users()->detach($user->id);
 
-            \App\Support\WorkspaceActivity::record(
+            WorkspaceActivity::record(
                 $workspace->id, auth()->id(), 'member.removed', 'user', $user->id
             );
         });

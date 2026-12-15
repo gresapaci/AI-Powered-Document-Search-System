@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\MediaStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
 
@@ -28,7 +28,7 @@ class ProfilePhotoController extends Controller
 
         $path = $request->file('photo')->store(
             "profile-photos/{$userId}",
-            'local'
+            MediaStorage::diskName()
         );
 
         if (! $path) {
@@ -101,7 +101,7 @@ class ProfilePhotoController extends Controller
             404
         );
 
-        $disk = Storage::disk('local');
+        $disk = MediaStorage::disk();
 
         abort_unless($disk->exists($path), 404);
 
@@ -167,7 +167,7 @@ class ProfilePhotoController extends Controller
         }
 
         try {
-            $disk = Storage::disk('local');
+            $disk = MediaStorage::disk();
 
             if ($disk->exists($path) && ! $disk->delete($path)) {
                 throw new RuntimeException(

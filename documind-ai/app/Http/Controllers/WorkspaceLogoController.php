@@ -3,10 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Organization;
+use App\Services\MediaStorage;
+use App\Support\WorkspaceActivity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
 
@@ -31,7 +32,7 @@ class WorkspaceLogoController extends Controller
 
         $path = $request->file('logo')->store(
             "workspace-logos/{$organization->id}",
-            'local'
+            MediaStorage::diskName()
         );
 
         if (! $path) {
@@ -57,7 +58,7 @@ class WorkspaceLogoController extends Controller
                         'logo_path' => $path,
                     ])->save();
 
-                    \App\Support\WorkspaceActivity::record(
+                    WorkspaceActivity::record(
                         $workspace->id, auth()->id(), 'workspace.logo.updated',
                         'organization', $workspace->id
                     );
@@ -95,7 +96,7 @@ class WorkspaceLogoController extends Controller
             404
         );
 
-        $disk = Storage::disk('local');
+        $disk = MediaStorage::disk();
 
         abort_unless($disk->exists($path), 404);
 
@@ -136,7 +137,7 @@ class WorkspaceLogoController extends Controller
                     'logo_path' => null,
                 ])->save();
 
-                \App\Support\WorkspaceActivity::record(
+                WorkspaceActivity::record(
                     $workspace->id, auth()->id(), 'workspace.logo.removed',
                     'organization', $workspace->id
                 );
@@ -161,7 +162,7 @@ class WorkspaceLogoController extends Controller
 
         try {
 
-            $disk = Storage::disk('local');
+            $disk = MediaStorage::disk();
 
             if ($disk->exists($path) && ! $disk->delete($path)) {
                 throw new RuntimeException(

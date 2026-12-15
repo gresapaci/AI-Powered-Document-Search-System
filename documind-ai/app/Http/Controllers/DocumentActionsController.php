@@ -5,31 +5,59 @@ namespace App\Http\Controllers;
 use App\Jobs\ProcessDocument;
 use App\Models\Document;
 use App\Models\Organization;
+use App\Services\DocumentStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 class DocumentActionsController extends Controller
 {
-    public function preview(Organization $organization, Document $document)
-    {
+    public function preview(
+        Organization $organization,
+        Document $document
+    ) {
         Gate::authorize('view', $organization);
-        $this->ensureOwnership($organization, $document);
-        abort_unless($document->mime_type === 'application/pdf', 415);
-        $disk = Storage::disk('local');
-        abort_unless($disk->exists($document->file_path), 404);
 
-        return response()->file($disk->path($document->file_path), [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline',
-            'Cache-Control' => 'private, no-store',
-            'X-Content-Type-Options' => 'nosniff',
-            'X-Frame-Options' => 'SAMEORIGIN',
-        ]);
+        $this->ensureOwnership($organization, $document);
+
+        abort_unless(
+            $document->mime_type === 'application/pdf',
+            415
+        );
+
+        $disk = DocumentStorage::disk();
+
+        abort_unless(
+            $disk->exists($document->file_path),
+            404
+        );
+
+        $file = DocumentStorage::localFile(
+            $document->file_path
+        );
+
+        try {
+            $response = response()->file($file['path'], [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline',
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+                'X-Frame-Options' => 'SAMEORIGIN',
+            ]);
+
+            if ($file['temporary']) {
+                $response->deleteFileAfterSend(true);
+            }
+
+            return $response;
+        } catch (Throwable $exception) {
+            DocumentStorage::cleanup($file);
+
+            throw $exception;
+        }
     }
 
     public function reprocess(Organization $organization, Document $document)
@@ -156,7 +184,7 @@ class DocumentActionsController extends Controller
         });
 
         try {
-            $disk = Storage::disk('local');
+            $disk = DocumentStorage::disk();
             if ($disk->exists($path) && ! $disk->delete($path)) {
                 report(new RuntimeException('Document file cleanup failed.'));
             }

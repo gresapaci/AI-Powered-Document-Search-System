@@ -28,6 +28,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unzip \
     curl \
     git \
+    supervisor \
     && docker-php-ext-configure gd \
         --with-freetype \
         --with-jpeg \
@@ -61,6 +62,10 @@ COPY . .
 COPY --from=frontend /app/public/build ./public/build
 
 COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
+
+COPY docker/render-apache.conf /etc/apache2/conf-available/documind-render.conf
+
+RUN sed -i 's/\r$//' /var/www/html/docker/render-start.sh
 
 COPY docker/php.ini /usr/local/etc/php/conf.d/documind.ini
 

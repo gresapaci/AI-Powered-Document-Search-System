@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\ChatModelChoice;
 use Generator;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -22,7 +23,7 @@ class OllamaChatService
     ): array {
 
         return [
-            'model' => app(\App\Support\ChatModelChoice::class)->model
+            'model' => app(ChatModelChoice::class)->model
                 ?? config('services.ollama.chat_model'),
 
             'messages' => $messages,
@@ -42,6 +43,9 @@ class OllamaChatService
      */
     public function generate(array $messages): array
     {
+        if (config('gemini.provider') === 'gemini') {
+            return app(GeminiService::class)->generate($messages);
+        }
         $response = Http::timeout(
             config('services.ollama.chat_timeout', 180)
         )
@@ -80,6 +84,12 @@ class OllamaChatService
      */
     public function stream(array $messages): Generator
     {
+        if (config('gemini.provider') === 'gemini') {
+            yield from app(GeminiService::class)->stream($messages);
+
+            return;
+        }
+
         $response = Http::timeout(
             config('services.ollama.chat_timeout', 180)
         )
