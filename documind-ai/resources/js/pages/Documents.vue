@@ -154,6 +154,34 @@ const processingCount = computed(() =>
     ).length
 );
 
+// Embedding progress is only shown while a document is not yet searchable.
+function embeddingProgress(doc) {
+    if (!doc.embedding_total || !['processing', 'paused', 'failed'].includes(doc.embedding_status)) {
+        return null;
+    }
+
+    const done = doc.embedding_processed || 0;
+    const resumeAt = doc.embedding_resume_at ? new Date(doc.embedding_resume_at) : null;
+    let note = '';
+
+    if (doc.embedding_status === 'paused') {
+        note = resumeAt
+            ? `Daily embedding limit reached. Resumes ${resumeAt.toLocaleString()}`
+            : 'Daily embedding limit reached';
+    } else if (doc.embedding_stalled) {
+        note = 'Stalled. Use Reprocess to resume.';
+    } else if (doc.embedding_status === 'processing' && resumeAt > new Date()) {
+        note = 'Waiting for the rate limit';
+    }
+
+    return {
+        done,
+        total: doc.embedding_total,
+        percent: Math.floor((done / doc.embedding_total) * 100),
+        note,
+    };
+}
+
 const availableAuthors = computed(() =>
     [...new Set(
         documents.value
@@ -1125,6 +1153,7 @@ onUnmounted(() => {
                         <option value="ready">AI Ready</option>
                         <option value="pending">Pending</option>
                         <option value="processing">Processing</option>
+                        <option value="paused">Paused</option>
                         <option value="failed">Failed</option>
                     </select>
 
@@ -1343,6 +1372,18 @@ onUnmounted(() => {
                                         ? 'AI Ready'
                                         : doc.embedding_status }}
                                 </span>
+
+                                <template v-for="progress in [embeddingProgress(doc)]" :key="doc.id">
+                                    <div v-if="progress" class="embedding-progress">
+                                        <progress
+                                            :value="progress.done"
+                                            :max="progress.total"
+                                            :aria-label="`Embedding progress for ${doc.title}`"
+                                        />
+                                        <small>{{ progress.done }} / {{ progress.total }} chunks ({{ progress.percent }}%)</small>
+                                        <small v-if="progress.note">{{ progress.note }}</small>
+                                    </div>
+                                </template>
                             </td>
 
                             <td>

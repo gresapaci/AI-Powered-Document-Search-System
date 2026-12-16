@@ -22,6 +22,9 @@ class DocumentController extends Controller
             $organization->documents()
                 ->select([
                     'embedding_status',
+                    'embedding_total',
+                    'embedding_processed',
+                    'embedding_resume_at',
                     'embedding_tokens',
                     'chunk_count',
                     'embedding_model',
@@ -242,7 +245,7 @@ class DocumentController extends Controller
             404
         );
 
-        returnDocumentStorage::disk()->download(
+        return DocumentStorage::disk()->download(
             $document->file_path,
             $document->original_name
         );
@@ -260,7 +263,7 @@ class DocumentController extends Controller
             $record = $workspace->documents()->lockForUpdate()->findOrFail($document->id);
             abort_if(in_array($record->status, ['pending', 'processing'], true),
                 409, 'Document is being processed.');
-            abort_if($record->embedding_status === 'processing'
+            abort_if(($record->embedding_status === 'processing' && ! $record->embedding_stalled)
                 || ($record->status === 'ready' && $record->embedding_status === 'pending'),
                 409, 'Document embeddings are being generated.');
             $path = $record->file_path;

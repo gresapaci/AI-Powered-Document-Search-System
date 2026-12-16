@@ -213,7 +213,7 @@ class AdvancedPlatformController extends Controller
         $v = $r->validate([
             'q' => 'nullable|string|max:150', 'author' => 'nullable|string|max:255',
             'status' => ['nullable', Rule::in(['pending', 'processing', 'ready', 'failed'])],
-            'ai_status' => ['nullable', Rule::in(['pending', 'processing', 'ready', 'failed'])],
+            'ai_status' => ['nullable', Rule::in(['pending', 'processing', 'paused', 'ready', 'failed'])],
             'date_from' => 'nullable|date_format:Y-m-d', 'date_to' => 'nullable|date_format:Y-m-d',
             'collection_id' => 'nullable|integer|min:1', 'tag' => 'nullable|string|max:40',
             'sort' => ['nullable', Rule::in(['newest', 'oldest', 'name', 'size', 'pages'])],
@@ -225,6 +225,7 @@ class AdvancedPlatformController extends Controller
         $q = $organization->documents()->select([
             'id', 'organization_id', 'title', 'original_name', 'author', 'document_date',
             'file_size', 'page_count', 'word_count', 'chunk_count', 'status', 'embedding_status',
+            'embedding_total', 'embedding_processed', 'embedding_resume_at',
             'embedding_model', 'embedding_tokens', 'processed_at', 'embedded_at', 'mime_type',
             'collection_id', 'tags', 'created_at', 'updated_at',
         ]);

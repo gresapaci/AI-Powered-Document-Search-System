@@ -47,7 +47,7 @@ onBeforeUnmount(() => { disposed = true; request?.abort(); });
             <label>Search<input v-model="form.q" placeholder="Title, filename, author"></label>
             <label>Author<input v-model="form.author" placeholder="Exact author"></label>
             <label>Processing status<select v-model="form.status"><option value="">All</option><option v-for="s in ['pending','processing','ready','failed']" :key="s">{{ s }}</option></select></label>
-            <label>AI status<select v-model="form.ai_status"><option value="">All</option><option v-for="s in ['pending','processing','ready','failed']" :key="s">{{ s }}</option></select></label>
+            <label>AI status<select v-model="form.ai_status"><option value="">All</option><option v-for="s in ['pending','processing','paused','ready','failed']" :key="s">{{ s }}</option></select></label>
             <label>Collection<select v-model="form.collection_id"><option value="">All</option><option v-for="c in collections" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
             <label>Tag<input v-model="form.tag" placeholder="Exact tag"></label>
             <label>Document date from<input v-model="form.date_from" type="date"></label>

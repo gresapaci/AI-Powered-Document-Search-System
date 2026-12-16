@@ -15,7 +15,8 @@ const position = ref({ top: 0, left: 0 });
 
 const processing = computed(() =>
     ['pending', 'processing'].includes(props.document.status)
-    || props.document.embedding_status === 'processing'
+    || (props.document.embedding_status === 'processing'
+        && !props.document.embedding_stalled)
     || (props.document.status === 'ready'
         && props.document.embedding_status === 'pending')
 );

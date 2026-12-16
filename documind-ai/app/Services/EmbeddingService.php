@@ -19,21 +19,10 @@ class EmbeddingService
         }
 
         if (config('gemini.provider') === 'gemini') {
-            $gemini = app(GeminiService::class);
-
-            $embeddings = [];
-
-            foreach ($texts as $text) {
-                $embeddings[] = $gemini->embed(
-                    $text,
-                    'RETRIEVAL_DOCUMENT'
-                );
-            }
-
-            return [
-                'embeddings' => $embeddings,
-                'tokens' => 0,
-            ];
+            return app(GeminiService::class)->embedBatch(
+                $texts,
+                'RETRIEVAL_DOCUMENT'
+            );
         }
 
         $model = config(

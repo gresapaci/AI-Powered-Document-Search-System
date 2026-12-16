@@ -130,7 +130,21 @@ class DocumentActionsController extends Controller
             $document = $workspace->documents()->lockForUpdate()
                 ->findOrFail($documentId);
             $this->ensureIdle($document);
-            abort_unless(Storage::disk('local')->exists($document->file_path), 404);
+            abort_unless(DocumentStorage::disk()->exists($document->file_path), 404);
+
+            if ($this->canResumeEmbedding($document)) {
+                // Keep the extracted text and the chunks already embedded.
+                $document->update([
+                    'embedding_status' => 'pending',
+                    'embedding_run' => null,
+                    'embedding_resume_at' => null,
+                    'embedding_retries' => 0,
+                    'embedding_error' => null,
+                ]);
+
+                return $document;
+            }
+
             $document->chunks()->delete();
             $document->update([
                 'status' => 'pending',
@@ -140,6 +154,11 @@ class DocumentActionsController extends Controller
                 'page_count' => 0,
                 'word_count' => 0,
                 'chunk_count' => 0,
+                'embedding_total' => 0,
+                'embedding_processed' => 0,
+                'embedding_run' => null,
+                'embedding_resume_at' => null,
+                'embedding_retries' => 0,
                 'embedding_tokens' => 0,
                 'embedding_model' => null,
                 'embedding_error' => null,
@@ -150,6 +169,13 @@ class DocumentActionsController extends Controller
 
             return $document;
         });
+    }
+
+    private function canResumeEmbedding(Document $document): bool
+    {
+        return $document->status === 'ready'
+            && in_array($document->embedding_status, ['failed', 'paused', 'processing'], true)
+            && $document->chunks()->exists();
     }
 
     private function dispatchReprocessing(Document $document): void
@@ -195,6 +221,10 @@ class DocumentActionsController extends Controller
 
     private function ensureIdle(Document $document): void
     {
+        if ($document->embedding_stalled) {
+            return;
+        }
+
         abort_if(
             in_array($document->status, ['pending', 'processing'], true)
             || ($document->status === 'ready'

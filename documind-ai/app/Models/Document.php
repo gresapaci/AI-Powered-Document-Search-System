@@ -14,6 +14,11 @@ class Document extends Model
         'embedding_model',
         'embedded_at',
         'embedding_error',
+        'embedding_total',
+        'embedding_processed',
+        'embedding_run',
+        'embedding_resume_at',
+        'embedding_retries',
         'organization_id',
         'uploaded_by',
         'title',
@@ -40,7 +45,31 @@ class Document extends Model
         'extracted_text',
         'extracted_pages',
         'error_message',
+        'embedding_run',
+        'embedding_retries',
     ];
+
+    protected $appends = ['embedding_stalled'];
+
+    /** Minutes without progress after which a user may resume indexing. */
+    private const STALLED_AFTER_MINUTES = 30;
+
+    /**
+     * True when the job chain was probably lost (for example the worker was
+     * killed repeatedly), so Reprocess and Delete must not stay blocked.
+     */
+    public function getEmbeddingStalledAttribute(): bool
+    {
+        if (($this->attributes['embedding_status'] ?? null) !== 'processing'
+            || empty($this->attributes['updated_at'])) {
+            return false;
+        }
+
+        $cutoff = now()->subMinutes(self::STALLED_AFTER_MINUTES);
+
+        return $this->updated_at->lt($cutoff)
+            && ($this->embedding_resume_at === null || $this->embedding_resume_at->lt($cutoff));
+    }
 
     protected function casts(): array
     {
@@ -49,6 +78,10 @@ class Document extends Model
             'chunk_count' => 'integer',
             'embedding_tokens' => 'integer',
             'embedded_at' => 'datetime',
+            'embedding_total' => 'integer',
+            'embedding_processed' => 'integer',
+            'embedding_retries' => 'integer',
+            'embedding_resume_at' => 'datetime',
             'document_date' => 'date:Y-m-d',
             'processed_at' => 'datetime',
             'extracted_pages' => 'array',

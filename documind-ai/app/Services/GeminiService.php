@@ -2,13 +2,23 @@
 
 namespace App\Services;
 
+use App\Exceptions\GeminiRateLimitException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 class GeminiService
 {
-    private function request(string $model, string $action, array $payload): array
-    {
+    /** Largest number of texts sent in one batchEmbedContents request. */
+    public const MAX_BATCH_SIZE = 100;
+
+    private const DIMENSIONS = 1024;
+
+    private function request(
+        string $model,
+        string $action,
+        array $payload,
+        ?int $timeout = null
+    ): array {
         $key = config('gemini.api_key');
 
         if (empty($key)) {
@@ -23,8 +33,12 @@ class GeminiService
                 'x-goog-api-key' => $key,
             ])
             ->connectTimeout(10)
-            ->timeout(config('gemini.timeout', 120))
+            ->timeout($timeout ?? config('gemini.timeout', 120))
             ->post($url, $payload);
+
+        if ($response->status() === 429) {
+            throw GeminiRateLimitException::fromResponse($response);
+        }
 
         if ($response->failed()) {
             throw new RuntimeException(
@@ -153,9 +167,68 @@ class GeminiService
             ]
         );
 
-        $vector = $data['embedding']['values'] ?? [];
+        return $this->normalize($data['embedding']['values'] ?? []);
+    }
 
-        if (! is_array($vector) || count($vector) !== 1024) {
+    /**
+     * Embed many texts with one synchronous batchEmbedContents request.
+     *
+     * @return array{embeddings: array<int, array<int, float>>, tokens: int}
+     */
+    public function embedBatch(
+        array $texts,
+        string $taskType = 'RETRIEVAL_DOCUMENT'
+    ): array {
+        $model = config('gemini.embedding_model');
+        $embeddings = [];
+        $tokens = 0;
+
+        foreach (array_chunk(array_values($texts), self::MAX_BATCH_SIZE) as $batch) {
+            $data = $this->request(
+                $model,
+                'batchEmbedContents',
+                [
+                    'requests' => array_map(
+                        fn (string $text) => [
+                            'model' => 'models/'.$model,
+                            'content' => [
+                                'parts' => [
+                                    ['text' => $text],
+                                ],
+                            ],
+                            'taskType' => $taskType,
+                            'outputDimensionality' => self::DIMENSIONS,
+                        ],
+                        $batch
+                    ),
+                ],
+                (int) config('gemini.embedding.request_timeout', 60)
+            );
+
+            $results = $data['embeddings'] ?? null;
+
+            // Vectors are matched to texts by position, so a short or
+            // reordered response must never be accepted.
+            if (! is_array($results) || ! array_is_list($results) || count($results) !== count($batch)) {
+                throw new RuntimeException('Invalid Gemini embedding response.');
+            }
+
+            foreach ($results as $result) {
+                $embeddings[] = $this->normalize($result['values'] ?? []);
+            }
+
+            $tokens += (int) ($data['usageMetadata']['promptTokenCount'] ?? 0);
+        }
+
+        return [
+            'embeddings' => $embeddings,
+            'tokens' => $tokens,
+        ];
+    }
+
+    private function normalize(mixed $vector): array
+    {
+        if (! is_array($vector) || count($vector) !== self::DIMENSIONS) {
             throw new RuntimeException(
                 'Invalid Gemini embedding dimensions.'
             );

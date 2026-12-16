@@ -18,10 +18,13 @@ class EmbedExistingDocuments extends Command
     {
         $query = Document::query()
             ->where('status', 'ready')
-            ->whereIn('embedding_status', [
-                'pending',
-                'failed',
-            ]);
+            ->where(function ($query) {
+                $query->whereIn('embedding_status', ['pending', 'failed'])
+                    // Paused documents whose quota window has passed.
+                    ->orWhere(fn ($paused) => $paused
+                        ->where('embedding_status', 'paused')
+                        ->where('embedding_resume_at', '<=', now()));
+            });
 
         if ($this->option('organization')) {
 
@@ -38,6 +41,11 @@ class EmbedExistingDocuments extends Command
             function ($documents) use (&$count) {
 
                 foreach ($documents as $document) {
+
+                    // A failed run must not block the new one.
+                    if ($document->embedding_status === 'failed') {
+                        $document->update(['embedding_run' => null]);
+                    }
 
                     GenerateDocumentEmbeddings::dispatch(
                         $document->id
