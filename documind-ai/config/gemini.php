@@ -23,6 +23,13 @@ return [
 
     'timeout' => 120,
 
+    // Chat generation: bounded retries for transient provider failures
+    // (overload, 5xx, short rate limits, dropped streams). Retries only happen
+    // before any output has been returned to the caller.
+    'chat_retries' => (int) env('GEMINI_CHAT_RETRIES', 2),
+    'chat_retry_base_ms' => (int) env('GEMINI_CHAT_RETRY_BASE_MS', 800),
+    'chat_retry_max_wait' => (int) env('GEMINI_CHAT_RETRY_MAX_WAIT', 8),
+
     /*
      * Document indexing. The free tier of gemini-embedding-001 allows 100
      * requests and 30,000 input tokens a minute and 1,000 requests a day. The

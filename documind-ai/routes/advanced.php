@@ -30,6 +30,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/audit', [Platform::class, 'audit']);
         Route::get('/analytics', [Platform::class, 'analytics']);
         Route::get('/documents-page', [Platform::class, 'documentsPage']);
+        Route::get('/import/status', [DocumentImportController::class, 'status']);
         Route::post('/import', [DocumentImportController::class, 'store'])
             ->middleware('throttle:5,1');
     });

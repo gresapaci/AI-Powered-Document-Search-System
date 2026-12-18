@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\AdvancedPreferences;
+use App\Support\ProviderLabel;
 use App\Support\WorkspaceActivity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,9 @@ class AdvancedPlatformController extends Controller
     public function preferences(Request $r)
     {
         return ['preferences' => AdvancedPreferences::get($r->user()),
-            'models' => config('documind_advanced.chat_models')];
+            'models' => config('documind_advanced.chat_models'),
+            'provider' => ProviderLabel::key(),
+            'provider_label' => ProviderLabel::label()];
     }
 
     public function savePreferences(Request $r)

@@ -2,9 +2,14 @@
 
 namespace App\Services;
 
+use App\Exceptions\GeminiChatException;
 use App\Exceptions\GeminiRateLimitException;
+use GuzzleHttp\Exception\TransferException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 class GeminiService
 {
@@ -41,8 +46,9 @@ class GeminiService
         }
 
         if ($response->failed()) {
-            throw new RuntimeException(
-                'Gemini request failed (HTTP '.$response->status().').'
+            throw GeminiChatException::fromHttp(
+                $response->status(),
+                $response->json('error.status')
             );
         }
 
@@ -97,7 +103,33 @@ class GeminiService
         return $payload;
     }
 
+    /**
+     * Run a generation call with a small, bounded number of retries for
+     * transient provider failures. Nothing is returned to the caller before
+     * the call has succeeded, so a retry can never duplicate output.
+     */
     public function generate(array $messages): array
+    {
+        $attempt = 0;
+
+        while (true) {
+            try {
+                return $this->generateOnce($messages);
+            } catch (Throwable $e) {
+                $e = $this->classify($e);
+
+                if (! $this->shouldRetry($e, ++$attempt)) {
+                    $this->logFailure('generate', $e, $attempt);
+
+                    throw $e;
+                }
+
+                $this->pause($e, $attempt);
+            }
+        }
+    }
+
+    private function generateOnce(array $messages): array
     {
         $payload = $this->payload($messages);
 
@@ -112,8 +144,8 @@ class GeminiService
         $candidate = $data['candidates'][0] ?? [];
 
         if (($candidate['finishReason'] ?? null) !== 'STOP') {
-            throw new RuntimeException(
-                'Gemini response did not complete successfully.'
+            throw GeminiChatException::fromFinishReason(
+                (string) ($candidate['finishReason'] ?? 'UNKNOWN')
             );
         }
 
@@ -130,9 +162,7 @@ class GeminiService
         $answer = trim($answer);
 
         if ($answer === '') {
-            throw new RuntimeException(
-                'Gemini returned an empty answer.'
-            );
+            throw new GeminiChatException(GeminiChatException::EMPTY);
         }
 
         return [
@@ -256,7 +286,111 @@ class GeminiService
         );
     }
 
+    /**
+     * Stream a generation. A transient failure is retried only while nothing
+     * has been yielded yet, so the caller never sees duplicated text.
+     */
     public function stream(array $messages): \Generator
+    {
+        $attempt = 0;
+
+        while (true) {
+            $started = false;
+
+            try {
+                foreach ($this->streamOnce($messages) as $event) {
+                    $started = true;
+
+                    yield $event;
+                }
+
+                return;
+            } catch (Throwable $e) {
+                $e = $this->classify($e);
+
+                if ($started || ! $this->shouldRetry($e, ++$attempt)) {
+                    $this->logFailure('stream', $e, $attempt, $started);
+
+                    throw $e;
+                }
+
+                $this->pause($e, $attempt);
+            }
+        }
+    }
+
+    private function classify(Throwable $e): Throwable
+    {
+        if ($e instanceof GeminiChatException) {
+            return $e;
+        }
+
+        if ($e instanceof GeminiRateLimitException) {
+            return new GeminiChatException(
+                GeminiChatException::RATE_LIMIT, 429, null, $e->retryAfter, $e
+            );
+        }
+
+        if ($e instanceof ConnectionException || $e instanceof TransferException) {
+            $timedOut = stripos($e->getMessage(), 'timed out') !== false;
+
+            return new GeminiChatException(
+                $timedOut ? GeminiChatException::TIMEOUT : GeminiChatException::NETWORK,
+                null, null, null, $e
+            );
+        }
+
+        return $e;
+    }
+
+    private function shouldRetry(Throwable $e, int $attempt): bool
+    {
+        if (! $e instanceof GeminiChatException || ! $e->retryable()) {
+            return false;
+        }
+
+        if ($attempt > (int) config('gemini.chat_retries', 2)) {
+            return false;
+        }
+
+        // A long provider back-off is not worth blocking a web request for.
+        return $e->retryAfter === null
+            || $e->retryAfter <= (int) config('gemini.chat_retry_max_wait', 8);
+    }
+
+    private function pause(GeminiChatException $e, int $attempt): void
+    {
+        $base = (int) config('gemini.chat_retry_base_ms', 800);
+        $wait = $e->retryAfter !== null
+            ? $e->retryAfter * 1000
+            : $base * (2 ** ($attempt - 1));
+
+        $wait = (int) min($wait, (int) config('gemini.chat_retry_max_wait', 8) * 1000);
+
+        if ($wait > 0) {
+            usleep(($wait + random_int(0, (int) ($base / 2))) * 1000);
+        }
+    }
+
+    /** Ids, codes and counters only: never prompts, answers or provider text. */
+    private function logFailure(
+        string $operation,
+        Throwable $e,
+        int $attempt,
+        bool $started = false
+    ): void {
+        Log::warning('gemini.chat_failed', [
+            'operation' => $operation,
+            'attempt' => $attempt,
+            'after_output' => $started,
+            'model' => config('gemini.chat_model'),
+            'error' => $e instanceof GeminiChatException
+                ? $e->context()
+                : ['kind' => 'unclassified', 'class' => $e::class],
+        ]);
+    }
+
+    private function streamOnce(array $messages): \Generator
     {
         $key = config('gemini.api_key');
         $model = config('gemini.chat_model');
@@ -286,9 +420,10 @@ class GeminiService
 
         try {
             if ($response->failed()) {
-                throw new RuntimeException(
-                    'Gemini streaming failed (HTTP '
-                    .$response->status().').'
+                throw GeminiChatException::fromHttp(
+                    $response->status(),
+                    $this->errorStatus($response),
+                    (int) $response->header('Retry-After') ?: null
                 );
             }
 
@@ -308,8 +443,8 @@ class GeminiService
                     $chunk = $body->read(4096);
 
                     if ($chunk === '' && ! $body->eof()) {
-                        throw new RuntimeException(
-                            'Gemini stream stopped unexpectedly.'
+                        throw new GeminiChatException(
+                            GeminiChatException::INTERRUPTED
                         );
                     }
 
@@ -342,17 +477,22 @@ class GeminiService
                         continue;
                     }
 
-                    $data = json_decode(
-                        $json,
-                        true,
-                        512,
-                        JSON_THROW_ON_ERROR
-                    );
+                    $data = json_decode($json, true);
+
+                    if (! is_array($data)) {
+                        throw new GeminiChatException(
+                            GeminiChatException::INTERRUPTED
+                        );
+                    }
 
                     if (! empty($data['error'])) {
-                        throw new RuntimeException(
-                            'Gemini returned a streaming error.'
+                        throw GeminiChatException::fromStreamError(
+                            is_array($data['error']) ? $data['error'] : []
                         );
+                    }
+
+                    if (! empty($data['promptFeedback']['blockReason'])) {
+                        throw GeminiChatException::fromFinishReason('SAFETY');
                     }
 
                     $usage = array_replace(
@@ -390,8 +530,8 @@ class GeminiService
 
                     if ($reason !== null) {
                         if ($reason !== 'STOP') {
-                            throw new RuntimeException(
-                                'Gemini stream did not complete successfully.'
+                            throw GeminiChatException::fromFinishReason(
+                                (string) $reason
                             );
                         }
 
@@ -405,8 +545,10 @@ class GeminiService
             }
 
             if (! $completed || ! $hasText) {
-                throw new RuntimeException(
-                    'Gemini stream ended before a complete answer.'
+                throw new GeminiChatException(
+                    $completed
+                        ? GeminiChatException::EMPTY
+                        : GeminiChatException::INTERRUPTED
                 );
             }
 
@@ -427,5 +569,16 @@ class GeminiService
         } finally {
             $body->close();
         }
+    }
+
+    private function errorStatus($response): ?string
+    {
+        try {
+            $status = $response->json('error.status');
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_string($status) ? $status : null;
     }
 }

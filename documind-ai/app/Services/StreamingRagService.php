@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\ProviderLabel;
 use Generator;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class StreamingRagService
@@ -20,7 +22,8 @@ class StreamingRagService
         Organization $organization,
         string $question,
         int $topK = 3,
-        array $filters = []
+        array $filters = [],
+        array $options = []
     ): Generator {
 
         Gate::forUser($user)
@@ -37,10 +40,10 @@ class StreamingRagService
 
         $retrievalStartedAt = microtime(true);
 
-        $chunks = (new \App\Services\AdvancedRetrievalService($this->hybridSearch))->search(
+        $chunks = (new AdvancedRetrievalService($this->hybridSearch))->search(
             $user,
             $organization,
-            $question,
+            (string) ($options['retrieval_query'] ?? $question),
             $topK,
             $filters
         );
@@ -129,7 +132,8 @@ class StreamingRagService
             RagPromptBuilder::class
         )->build(
             $question,
-            $sources
+            $sources,
+            $options
         );
 
         Gate::forUser($user)
@@ -237,12 +241,63 @@ class StreamingRagService
 
         // 8. Validate complete generated answer.
 
-        $answer = app(
-            RagAnswerValidator::class
-        )->validate(
-            $answer,
-            $sources
-        );
+        $validator = app(RagAnswerValidator::class);
+
+        $draft = $answer;
+
+        $answer = $validator->validate($draft, $sources);
+
+        // One bounded correction attempt; still validated, never trusted.
+
+        if ($validator->isCitationFailure($answer)) {
+
+            yield [
+                'type' => 'status',
+                'message' => 'Verifying citations...',
+            ];
+
+            $fixed = app(RagCitationCorrector::class)->correct(
+                $this->chatService,
+                $messages,
+                $draft,
+                $sources,
+                $answer
+            );
+
+            if ($fixed !== null) {
+                $answer = $fixed['answer'];
+                $inputTokens += $fixed['input_tokens'];
+                $outputTokens += $fixed['output_tokens'];
+            }
+
+            Log::info('rag.citation_correction', [
+                'recovered' => ! $validator->isCitationFailure($answer),
+            ]);
+        }
+
+        // Comparison answers must be structured for the comparison view.
+
+        if (
+            ($options['mode'] ?? null) === 'compare'
+            && ! $validator->isCitationFailure($answer)
+            && ! $validator->isAbstention($answer)
+            && ! app(DocumentComparisonService::class)
+                ->analyze($answer, $sources, (array) ($options['scope'] ?? []))['structured']
+        ) {
+            $fixed = app(RagCitationCorrector::class)->restructureComparison(
+                $this->chatService,
+                $messages,
+                $answer,
+                $sources,
+                (array) ($options['scope'] ?? [])
+            );
+
+            if ($fixed !== null) {
+                $answer = $fixed['answer'];
+                $inputTokens += $fixed['input_tokens'];
+                $outputTokens += $fixed['output_tokens'];
+            }
+        }
 
         $generationMs = (int) round(
             (microtime(true) - $generationStartedAt)
@@ -277,6 +332,8 @@ class StreamingRagService
             'sources' => $sources,
 
             'model' => $model,
+
+            'provider' => ProviderLabel::key(),
 
             'metrics' => [
                 'retrieval_ms' => $retrievalMs,

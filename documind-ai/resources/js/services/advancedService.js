@@ -24,6 +24,7 @@ export const advancedService = {
     markRead: (org, id = null) => api.patch(`${base(org)}/notifications/read`, { id }),
     audit: (org, params) => api.get(`${base(org)}/audit`, { params }),
     analytics: (org, days) => api.get(`${base(org)}/analytics`, { params: { days } }),
+    importStatus: org => api.get(`${base(org)}/import/status`),
     importFile: (org, data) => api.post(`${base(org)}/import`, data, { timeout: 210000 }),
 
     async send(org, chat, data, signal, onStatus) {

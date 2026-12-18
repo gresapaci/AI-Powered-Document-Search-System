@@ -56,11 +56,17 @@ class DocumentComparisonService
             $answer
         );
 
-        $answer = preg_replace(
-            '/\s+(?=(?:DIFFERENCE|SIMILARITY|MISSING):)/iu',
-            "\n",
+        // Models often decorate labels: "**DIFFERENCE:**", "- Difference:",
+        // "1. SIMILARITIES -". Normalize them to the canonical "LABEL: text".
+        $answer = preg_replace_callback(
+            '/(?:^|\s)[\s>*\-\x{2022}\d.)#]*\**\s*(DIFFERENCES?|SIMILARIT(?:Y|IES)|MISSING)\**\s*[:\x{2013}-]\**\s*/imu',
+            static fn (array $m): string => "\n".match (strtoupper($m[1])) {
+                'DIFFERENCES' => 'DIFFERENCE',
+                'SIMILARITIES' => 'SIMILARITY',
+                default => strtoupper($m[1]),
+            }.': ',
             $answer
-        );
+        ) ?? $answer;
 
         $groups = [
             'differences' => [],
@@ -145,7 +151,16 @@ class DocumentComparisonService
                 $line,
                 $parts
             )) {
-                $fallback = true;
+                // Only an introduction or heading before the first point
+                // ("Here is the comparison:", "## Comparison") is harmless.
+                // Any other line outside the categories could hide evidence.
+                $heading = array_sum(array_map('count', $groups)) === 0
+                    && ! preg_match('/\[\d+\]/', $line)
+                    && preg_match('/(:\**|^#+\s.*|^\*\*[^*]+\*\*)$/u', $line);
+
+                if (! $heading) {
+                    $fallback = true;
+                }
 
                 continue;
             }

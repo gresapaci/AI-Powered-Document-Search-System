@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\GeminiChatException;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\AdvancedAiService;
@@ -14,13 +15,19 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class ProcessSummaryBatch implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 1;
+    // A transient provider failure (overload, rate limit, dropped connection)
+    // releases the batch back to the queue instead of failing the whole run.
+    public int $tries = 5;
+
+    /** @var array<int, int> */
+    public array $backoff = [20, 60, 120, 240];
 
     public int $timeout = 240;
 
@@ -30,6 +37,10 @@ class ProcessSummaryBatch implements ShouldQueue
     {
         $lock = Cache::lock('ai-summary:'.$this->runId, 300);
         if (! $lock->get()) {
+            // Another worker holds the run; try again instead of leaving the
+            // run "pending" with no job left to process it.
+            $this->release(20);
+
             return;
         }
         $query = DB::table('ai_summary_runs')->where('id', $this->runId);
@@ -86,7 +97,23 @@ class ProcessSummaryBatch implements ShouldQueue
                 }
             });
         } catch (Throwable $e) {
-            $query->update(['status' => 'failed', 'error' => 'Summary failed or source changed.',
+            $e = self::classify($e);
+            if ($e instanceof GeminiChatException && $e->retryable()
+                && $this->attempts() < $this->tries) {
+                // Keep the run alive and retry this same batch later.
+                $query->update(['status' => 'processing', 'updated_at' => now()]);
+                Log::warning('summary.batch_retry', [
+                    'run_id' => $this->runId, 'attempt' => $this->attempts(),
+                    'error' => $e->context(),
+                ]);
+                $this->release($this->backoff[min($this->attempts(), count($this->backoff)) - 1]);
+
+                return;
+            }
+            $query->update(['status' => 'failed',
+                'error' => $e instanceof GeminiChatException
+                    ? $e->getUserMessage()
+                    : 'Summary failed or source changed.',
                 'updated_at' => now()]);
             report($e);
 
@@ -107,9 +134,24 @@ class ProcessSummaryBatch implements ShouldQueue
 
     public function failed(?Throwable $e): void
     {
+        $e = $e ? self::classify($e) : null;
         DB::table('ai_summary_runs')->where('id', $this->runId)
             ->whereIn('status', ['pending', 'processing'])->update([
-                'status' => 'failed', 'error' => 'Summary job failed.', 'updated_at' => now(),
+                'status' => 'failed',
+                'error' => $e instanceof GeminiChatException
+                    ? $e->getUserMessage()
+                    : 'Summary job failed.',
+                'updated_at' => now(),
             ]);
+    }
+
+    /** RagService wraps nothing, but the sync queue may wrap exceptions. */
+    private static function classify(Throwable $e): Throwable
+    {
+        while ($e->getPrevious() && ! $e instanceof GeminiChatException) {
+            $e = $e->getPrevious();
+        }
+
+        return $e;
     }
 }

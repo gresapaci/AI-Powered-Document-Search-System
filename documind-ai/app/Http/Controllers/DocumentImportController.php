@@ -10,6 +10,20 @@ use Illuminate\Support\Facades\Http;
 
 class DocumentImportController extends Controller
 {
+    /** Whether a converter is configured, so the UI can hide a broken form. */
+    public function status(Organization $organization)
+    {
+        Gate::authorize('uploadDocuments', $organization);
+
+        return response()->json(['available' => self::available()]);
+    }
+
+    public static function available(): bool
+    {
+        return (bool) (config('documind_advanced.converter_url')
+            && config('documind_advanced.converter_token'));
+    }
+
     public function store(Request $request, Organization $organization)
     {
         Gate::authorize('uploadDocuments', $organization);
@@ -23,7 +37,8 @@ class DocumentImportController extends Controller
         abort_unless(in_array($kind, ['pdf', 'docx', 'xlsx', 'txt'], true), 422);
         $base = config('documind_advanced.converter_url');
         $token = config('documind_advanced.converter_token');
-        abort_unless($base && $token, 503, 'Local converter is not configured.');
+        abort_unless($base && $token, 503,
+            'Import & OCR is not available in this deployment.');
         $url = rtrim($base, '/').'/convert?'.http_build_query([
             'kind' => $kind, 'ocr' => ! empty($v['ocr']) ? 'true' : 'false',
         ]);

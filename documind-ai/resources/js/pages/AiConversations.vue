@@ -496,6 +496,8 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); clearInterval(inte
             <h2>Summarize document</h2><p>
     Generate cited document summaries with consolidated
     key points and access to the original sections.
+    Very long documents cannot be summarized yet; they remain fully
+    searchable and comparable.
 </p>
             <form class="dm-adv-toolbar" @submit.prevent="summarize"><select v-model="summaryStyle">
                 <option value="quick">Quick summary</option><option value="detailed">Detailed summary</option>

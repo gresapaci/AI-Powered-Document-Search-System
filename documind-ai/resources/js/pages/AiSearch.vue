@@ -50,6 +50,12 @@ const loading = ref(false);
 const error = ref('');
 const result = ref(null);
 
+// Which provider produced the answer, as reported by the server.
+const providerLabel = computed(() => ({
+    gemini: 'Gemini Cloud',
+    ollama: 'Local Ollama',
+})[result.value?.provider] || '');
+
 const streamingAnswer = ref('');
 
 const streamingStatus = ref('');
@@ -309,6 +315,8 @@ const askAI = async () => {
                                 event.sources ?? [],
 
                             model: event.model,
+
+                            provider: event.provider ?? null,
 
                             metrics:
                                 event.metrics ?? null,
@@ -859,7 +867,7 @@ const copyAnswer = async () => {
                         {{ result.model || 'No generation' }}
                     </span>
 
-                    <span>Local AI</span>
+                    <span v-if="providerLabel">{{ providerLabel }}</span>
 
                 </div>
 

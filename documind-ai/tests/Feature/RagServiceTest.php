@@ -289,7 +289,7 @@ class RagServiceTest extends TestCase
 
         $chatService
             ->shouldReceive('generate')
-            ->once()
+            ->twice()
             ->andReturn([
                 'answer' => 'Approximately 30 to 40 students. [99]',
 

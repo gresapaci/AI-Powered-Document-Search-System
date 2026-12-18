@@ -14,7 +14,7 @@ const admin = computed(() => ['owner', 'admin'].includes(props.role));
 const canUpload = computed(() => ['owner', 'admin', 'member'].includes(props.role));
 const tab = ref(props.initialTab), busy = ref(false), error = ref(''), success = ref('');
 const prefs = reactive({ language: 'en', answer_style: 'concise', page_size: 25, notifications: true, chat_model: 'qwen2.5:3b' });
-const models = ref([]), invite = reactive({ email: '', role: 'member' }), token = ref('');
+const providerName = ref('Chat'), importAvailable = ref(true), models = ref([]), invite = reactive({ email: '', role: 'member' }), token = ref('');
 const invitations = ref({ data: [], current_page: 1, last_page: 1 });
 const notifications = ref({ unread: 0, items: [] });
 const audit = ref({ data: [], current_page: 1, last_page: 1 }), event = ref('');
@@ -32,7 +32,7 @@ async function run(fn) {
     try { await fn(); } catch (e) { if (!disposed) error.value = apiError(e); }
     finally { if (!disposed) busy.value = false; }
 }
-async function loadPreferences() { const { data } = await api.preferences(); Object.assign(prefs, data.preferences); models.value = data.models; }
+async function loadPreferences() { const { data } = await api.preferences(); Object.assign(prefs, data.preferences); models.value = data.models; providerName.value = data.provider_label || 'Chat'; }
 async function savePreferences() { await api.savePreferences({ ...prefs }); success.value = 'Preferences saved.'; }
 async function loadInvites(page = 1) { const { data } = await api.invitations(org, page); invitations.value = data; }
 async function sendInvite() { await api.invite(org, { ...invite }); invite.email = ''; await loadInvites(); success.value = 'Invitation sent.'; }
@@ -42,6 +42,7 @@ async function loadNotifications() { const { data } = await api.notifications(or
 async function markRead(id = null) { const { data } = await api.markRead(org, id); notifications.value = data; }
 async function loadAudit(page = 1) { const { data } = await api.audit(org, { event: event.value, page }); audit.value = data; }
 async function loadAnalytics() { const { data } = await api.analytics(org, days.value); analytics.value = data; }
+async function loadImportStatus() { const { data } = await api.importStatus(org); importAvailable.value = !!data.available; }
 async function importFile() {
     if (!file.value) return;
     const data = new FormData(); data.append('file', file.value); data.append('ocr', ocr.value ? '1' : '0');
@@ -71,7 +72,8 @@ function chooseTab(value) {
         invitations: loadInvites,
         notifications: loadNotifications,
         audit: loadAudit,
-        analytics: loadAnalytics
+        analytics: loadAnalytics,
+        import: loadImportStatus
     };
 
     if (actions[value]) {
@@ -97,7 +99,7 @@ onBeforeUnmount(() => { disposed = true; });
                 <label>Answer language<select v-model="prefs.language"><option value="en">English</option><option value="sq">Shqip</option></select></label>
                 <label>Answer detail<select v-model="prefs.answer_style"><option value="concise">Concise</option><option value="detailed">Detailed</option></select></label>
                 <label>Library rows per page<select v-model.number="prefs.page_size"><option :value="10">10</option><option :value="25">25</option><option :value="50">50</option></select></label>
-                <label>Local chat model<select v-model="prefs.chat_model"><option v-for="model in models" :key="model">{{ model }}</option></select></label>
+                <label>{{ providerName }} chat model<select v-model="prefs.chat_model"><option v-for="model in models" :key="model">{{ model }}</option></select></label>
                 <label><input v-model="prefs.notifications" type="checkbox"> Enable in-app notifications</label>
                 <button class="primary-button" :disabled="busy || !models.length">Save preferences</button>
             </form><p>Applies to the new AI Conversations and summary module. Embedding model stays unchanged.</p>
@@ -119,7 +121,8 @@ onBeforeUnmount(() => { disposed = true; });
             <template v-if="analytics"><div class="dm-adv-stat-grid"><div><small>Answers</small><strong>{{ analytics.answers }}</strong></div><div><small>Average latency</small><strong>{{ analytics.avg_ms }} ms</strong></div><div><small>Positive feedback</small><strong>{{ analytics.positive }}</strong></div><div><small>Negative feedback</small><strong>{{ analytics.negative }}</strong></div><div><small>Rated helpful</small><strong>{{ analytics.satisfaction == null ? '--' : analytics.satisfaction + '%' }}</strong></div><div><small>Input / output tokens</small><strong>{{ analytics.input_tokens }} / {{ analytics.output_tokens }}</strong></div></div><h3>Model usage</h3><div v-for="m in analytics.models" :key="m.model" class="dm-adv-event"><span>{{ m.model || 'Unknown' }}</span><progress :value="m.total" :max="analytics.answers || 1"></progress><strong>{{ m.total }}</strong></div></template>
         </section>
         <section v-else-if="tab === 'import' && canUpload" class="dm-adv-panel"><h2>Import &amp; OCR</h2><p>PDF, DOCX, XLSX or TXT; maximum 10 MB. A derived PDF will enter the existing AI processing pipeline. Keep your original file.</p>
-            <form class="dm-adv-filter-grid" @submit.prevent="run(importFile)"><label>Source file<input ref="fileInput" type="file" accept=".pdf,.docx,.xlsx,.txt" required :disabled="busy" @change="file = $event.target.files?.[0] || null"></label><label>Title<input v-model="metadata.title" maxlength="255"></label><label>Author<input v-model="metadata.author" maxlength="255"></label><label>Document date<input v-model="metadata.document_date" type="date"></label><label><input v-model="ocr" type="checkbox"> OCR scanned pages (English + Albanian)</label><button class="primary-button" :disabled="busy || !file">Import document</button></form><button @click="emit('documents')">View documents</button>
+            <p v-if="!importAvailable" class="dm-adv-error" role="status">Import &amp; OCR is not available in this deployment because no document converter is connected. You can still upload PDF files directly from the Documents page.</p>
+            <form v-else class="dm-adv-filter-grid" @submit.prevent="run(importFile)"><label>Source file<input ref="fileInput" type="file" accept=".pdf,.docx,.xlsx,.txt" required :disabled="busy" @change="file = $event.target.files?.[0] || null"></label><label>Title<input v-model="metadata.title" maxlength="255"></label><label>Author<input v-model="metadata.author" maxlength="255"></label><label>Document date<input v-model="metadata.document_date" type="date"></label><label><input v-model="ocr" type="checkbox"> OCR scanned pages (English + Albanian)</label><button class="primary-button" :disabled="busy || !file">Import document</button></form><button @click="emit('documents')">View documents</button>
         </section>
         <ServerDocumentLibrary v-else-if="tab === 'library' && org" :organization-id="org" @documents="emit('documents')" />
     </section>

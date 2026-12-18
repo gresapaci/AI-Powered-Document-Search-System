@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\ProviderLabel;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 
 class RagService
 {
@@ -30,7 +32,7 @@ class RagService
 
         // 1. Retrieve relevant document chunks.
 
-        $chunks = (new \App\Services\AdvancedRetrievalService($this->hybridSearch))->search(
+        $chunks = (new AdvancedRetrievalService($this->hybridSearch))->search(
             $user,
             $organization,
             $question,
@@ -128,12 +130,36 @@ class RagService
 
         // 7. Validate generated answer.
 
-        $answer = app(
-            RagAnswerValidator::class
-        )->validate(
+        $validator = app(RagAnswerValidator::class);
+
+        $answer = $validator->validate(
             $result['answer'],
             $sources
         );
+
+        // One bounded correction attempt; still validated, never trusted.
+
+        if ($validator->isCitationFailure($answer)) {
+            $fixed = app(RagCitationCorrector::class)->correct(
+                $this->chatService,
+                $messages,
+                $result['answer'],
+                $sources,
+                $answer
+            );
+
+            if ($fixed !== null) {
+                $answer = $fixed['answer'];
+                $result['input_tokens'] = (int) ($result['input_tokens'] ?? 0)
+                    + $fixed['input_tokens'];
+                $result['output_tokens'] = (int) ($result['output_tokens'] ?? 0)
+                    + $fixed['output_tokens'];
+            }
+
+            Log::info('rag.citation_correction', [
+                'recovered' => ! $validator->isCitationFailure($answer),
+            ]);
+        }
 
         Gate::forUser($user)
             ->authorize('search', $organization);
@@ -146,6 +172,8 @@ class RagService
             'sources' => $sources,
 
             'model' => $result['model'] ?? null,
+
+            'provider' => ProviderLabel::key(),
 
             'metrics' => [
                 'retrieval_ms' => $retrievalTime,

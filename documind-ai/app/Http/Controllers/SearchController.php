@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\GeminiChatException;
 use App\Models\Organization;
 use App\Models\SearchLog;
 use App\Services\RagService;
@@ -167,7 +168,9 @@ class SearchController extends Controller
             report($exception);
 
             return response()->json([
-                'message' => 'Unable to generate an answer. Please try again.',
+                'message' => $exception instanceof GeminiChatException
+                    ? $exception->getUserMessage()
+                    : 'Unable to generate an answer. Please try again.',
             ], 503);
         }
     }
@@ -305,7 +308,9 @@ class SearchController extends Controller
 
                         $emit([
                             'type' => 'error',
-                            'message' => 'Unable to complete AI generation. Please try again.',
+                            'message' => $exception instanceof GeminiChatException
+                                ? $exception->getUserMessage()
+                                : 'Unable to complete AI generation. Please try again.',
                         ]);
                     }
                 }

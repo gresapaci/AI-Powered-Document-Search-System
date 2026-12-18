@@ -258,6 +258,13 @@ Following security hardening:
 
 ## 15. Security Reporting
 
+## Production HTTPS settings
+
+Behind HTTPS (Render or any TLS proxy) set `APP_DEBUG=false`,
+`APP_ENV=production` and `SESSION_SECURE_COOKIE=true`. Keep
+`SESSION_HTTP_ONLY=true`, `SESSION_SAME_SITE=lax` and
+`SESSION_ENCRYPT=true`. Never commit `.env` files or API keys.
+
 Security concerns should be reported privately
 to the repository maintainer.
 

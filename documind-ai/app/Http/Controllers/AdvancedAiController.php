@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\GeminiChatException;
 use App\Jobs\ProcessSummaryBatch;
 use App\Models\Organization;
 use App\Services\AdvancedAiService;
@@ -150,12 +151,22 @@ class AdvancedAiController extends Controller
                 $question = $ai->buildQuestion($user, $chat, $v['question'],
                     $v['mode'], $scope, $v['follow_up'] ?? false);
                 $filters = $scope ? ['scope_document_ids' => $scope] : [];
+                $options = [
+                    'mode' => $v['mode'],
+                    'scope' => $scope,
+                    'retrieval_query' => $ai->retrievalQuery($chat, $v['question'],
+                        $v['mode'], $scope, $v['follow_up'] ?? false),
+                ];
+                $topK = $scope ? min(10, count($scope) * 2) : 3;
+                if ($v['mode'] === 'ask' && $ai->isConversationRequest($v['question'])) {
+                    $topK = max($topK, 5);
+                }
                 $emit(['type' => 'status', 'message' => 'Retrieving evidence...']);
                 $final = $choice->run($model, function () use (
-                    $rag, $user, $organization, $question, $scope, $filters, $emit
+                    $rag, $user, $organization, $question, $options, $topK, $filters, $emit
                 ) {
                     foreach ($rag->stream($user, $organization, $question,
-                        $scope ? min(10, count($scope) * 2) : 3, $filters) as $event) {
+                        $topK, $filters, $options) as $event) {
                         if (connection_aborted()) {
                             return null;
                         }
@@ -232,7 +243,9 @@ class AdvancedAiController extends Controller
                 report($e);
                 if (! connection_aborted()) {
                     $emit(['type' => 'error',
-                        'message' => 'Generation failed or access changed. Please retry.']);
+                        'message' => $e instanceof GeminiChatException
+                            ? $e->getUserMessage()
+                            : 'Generation failed or access changed. Please retry.']);
                 }
             } finally {
                 $lock->release();
@@ -325,7 +338,11 @@ class AdvancedAiController extends Controller
                 ->lockForUpdate()->firstOrFail();
             $max = (int) config('documind_advanced.summary_max_chunks');
             $ids = $doc->chunks()->orderBy('chunk_index')->limit($max + 1)->pluck('id')->all();
-            abort_unless(count($ids) && count($ids) <= $max, 422, 'Summary limit exceeded.');
+            abort_unless(count($ids), 422, 'This document has no indexed content to summarize.');
+            abort_unless(count($ids) <= $max, 422,
+                'This document is too long to summarize: summaries currently support '
+                ."documents of up to $max indexed sections. It can still be searched "
+                .'and compared.');
             abort_if(DB::table('ai_summary_runs')->where('user_id', $r->user()->id)
                 ->whereIn('status', ['pending', 'processing'])->count() >= 2, 429);
 
