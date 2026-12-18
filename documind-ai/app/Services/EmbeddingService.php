@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -100,7 +101,31 @@ class EmbeddingService
         return $result['embeddings'][0];
     }
 
-    public function generateQuery(string $query): array
+    /**
+     * Embed a search question.
+     *
+     * With a workspace id the vector is kept for a few minutes, so one question
+     * that searches several documents is embedded once. The workspace id is part
+     * of the key: a question is never reused across workspaces.
+     */
+    public function generateQuery(string $query, ?int $organizationId = null): array
+    {
+        $seconds = (int) config('gemini.embedding.query_cache_seconds');
+
+        if ($organizationId === null || $seconds <= 0) {
+            return $this->embedQuery($query);
+        }
+
+        $provider = config('gemini.provider');
+        $model = config('services.ollama.embedding_model');
+        $key = 'query-embedding:'.hash('sha256', implode('|', [
+            $provider, $model, $organizationId, $query,
+        ]));
+
+        return Cache::remember($key, $seconds, fn () => $this->embedQuery($query));
+    }
+
+    private function embedQuery(string $query): array
     {
         if (config('gemini.provider') === 'gemini') {
             return app(GeminiService::class)->embed(

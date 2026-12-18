@@ -1,0 +1,34 @@
+name: Resume document indexing
+
+# Render Free stops idle services, so a paused document would wait until
+# someone opens the app. This wakes the service shortly after Gemini's daily
+# quota resets (midnight Pacific time, 07:00 or 08:00 UTC). It does nothing
+# unless both repository secrets are set. GitHub runs scheduled workflows from
+# the default branch only.
+
+on:
+  schedule:
+    - cron: '20 7 * * *'
+    - cron: '20 8 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake the service and queue waiting documents
+        env:
+          APP_URL: ${{ secrets.RENDER_APP_URL }}
+          TOKEN: ${{ secrets.EMBEDDING_RESUME_TOKEN }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$TOKEN" ]; then
+            echo "Secrets are not configured; nothing to do."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 120 --retry 3 --retry-delay 20 \
+            --retry-all-errors -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            "${APP_URL%/}/internal/embeddings/resume"

@@ -19,6 +19,8 @@ class Document extends Model
         'embedding_run',
         'embedding_resume_at',
         'embedding_retries',
+        'embedding_pause_reason',
+        'chunking',
         'organization_id',
         'uploaded_by',
         'title',
@@ -47,6 +49,7 @@ class Document extends Model
         'error_message',
         'embedding_run',
         'embedding_retries',
+        'chunking',
     ];
 
     protected $appends = ['embedding_stalled'];
@@ -81,6 +84,7 @@ class Document extends Model
             'embedding_total' => 'integer',
             'embedding_processed' => 'integer',
             'embedding_retries' => 'integer',
+            'chunking' => 'array',
             'embedding_resume_at' => 'datetime',
             'document_date' => 'date:Y-m-d',
             'processed_at' => 'datetime',

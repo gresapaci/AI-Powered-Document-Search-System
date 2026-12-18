@@ -40,5 +40,26 @@ return [
         'backoff_base' => (int) env('GEMINI_EMBEDDING_BACKOFF_SECONDS', 15),
         'backoff_max' => (int) env('GEMINI_EMBEDDING_BACKOFF_MAX_SECONDS', 600),
         'request_timeout' => 60,
+        // Identical questions are embedded once per workspace for this long.
+        'query_cache_seconds' => (int) env('GEMINI_QUERY_CACHE_SECONDS', 900),
+        // Recovery after restarts: how long a due job may be overdue, or a
+        // processing document silent, before another job is queued for it.
+        'recovery_grace_seconds' => 120,
+        'recovery_stalled_minutes' => 10,
+        // Secret for the optional wake-up endpoint (disabled when empty).
+        'resume_token' => env('EMBEDDING_RESUME_TOKEN'),
+    ],
+
+    /*
+     * Chunk sizes for Gemini indexing. Adaptive chunking uses bigger chunks
+     * for documents that would otherwise produce more than threshold_chunks
+     * standard chunks. Ollama always uses the standard 80 word chunks.
+     */
+    'chunking' => [
+        'adaptive' => (bool) env('GEMINI_ADAPTIVE_CHUNKING', false),
+        'threshold_chunks' => (int) env('GEMINI_ADAPTIVE_CHUNK_THRESHOLD', 150),
+        'large_size' => 150,
+        'large_overlap' => 25,
+        'large_min_tail' => 50,
     ],
 ];

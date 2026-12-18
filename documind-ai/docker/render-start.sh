@@ -35,6 +35,13 @@ echo "Running database migrations..."
 su -s /bin/sh www-data -c \
     "php artisan migrate --force --no-interaction"
 
+echo "Queueing embedding jobs lost during the restart..."
+
+# A restart can drop a document's job chain; this never blocks startup.
+su -s /bin/sh www-data -c \
+    "php artisan documents:resume-embeddings --no-interaction" \
+    || echo "WARNING: embedding recovery sweep failed."
+
 echo "Caching application configuration..."
 
 su -s /bin/sh www-data -c "php artisan config:cache"

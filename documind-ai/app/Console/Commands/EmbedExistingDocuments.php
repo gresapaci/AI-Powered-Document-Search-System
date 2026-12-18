@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Jobs\GenerateDocumentEmbeddings;
 use App\Models\Document;
+use App\Services\EmbeddingRecovery;
 use Illuminate\Console\Command;
 
 class EmbedExistingDocuments extends Command
@@ -14,7 +14,7 @@ class EmbedExistingDocuments extends Command
     protected $description =
         'Generate embeddings for existing documents';
 
-    public function handle(): int
+    public function handle(EmbeddingRecovery $recovery): int
     {
         $query = Document::query()
             ->where('status', 'ready')
@@ -38,20 +38,22 @@ class EmbedExistingDocuments extends Command
 
         $query->chunkById(
             100,
-            function ($documents) use (&$count) {
+            function ($documents) use (&$count, $recovery) {
 
                 foreach ($documents as $document) {
 
-                    // A failed run must not block the new one.
-                    if ($document->embedding_status === 'failed') {
-                        $document->update(['embedding_run' => null]);
-                    }
-
-                    GenerateDocumentEmbeddings::dispatch(
-                        $document->id
+                    // Reserves a new run, so jobs of an older run stay stale.
+                    $taken = $recovery->takeOver(
+                        $document->id,
+                        fn ($query) => $query->where(function ($q) {
+                            $q->whereIn('embedding_status', ['pending', 'failed'])
+                                ->orWhere(fn ($paused) => $paused
+                                    ->where('embedding_status', 'paused')
+                                    ->where('embedding_resume_at', '<=', now()));
+                        })
                     );
 
-                    $count++;
+                    $count += $taken ? 1 : 0;
                 }
             }
         );

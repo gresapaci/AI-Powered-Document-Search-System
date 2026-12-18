@@ -39,7 +39,7 @@ class VectorSearchService
         // Generate embedding only once.
 
         $embedding = $this->embeddingService
-            ->generateQuery($query);
+            ->generateQuery($query, $organization->id);
 
         return $this->searchByEmbedding(
             $user,

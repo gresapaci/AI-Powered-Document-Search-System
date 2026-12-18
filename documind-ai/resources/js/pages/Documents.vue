@@ -165,9 +165,13 @@ function embeddingProgress(doc) {
     let note = '';
 
     if (doc.embedding_status === 'paused') {
-        note = resumeAt
-            ? `Daily embedding limit reached. Resumes ${resumeAt.toLocaleString()}`
-            : 'Daily embedding limit reached';
+        const reasons = {
+            provider_daily: 'Gemini daily quota reached',
+            provider_limit: 'Gemini is limiting requests',
+        };
+        const reason = reasons[doc.embedding_pause_reason] || 'Daily indexing limit reached';
+
+        note = resumeAt ? `${reason}. Resumes ${resumeAt.toLocaleString()}` : reason;
     } else if (doc.embedding_stalled) {
         note = 'Stalled. Use Reprocess to resume.';
     } else if (doc.embedding_status === 'processing' && resumeAt > new Date()) {

@@ -9,7 +9,8 @@ class GeminiRateLimitException extends RuntimeException
 {
     public function __construct(
         public readonly ?int $retryAfter = null,
-        public readonly bool $dailyQuota = false
+        public readonly bool $dailyQuota = false,
+        public readonly array $quotaIds = []
     ) {
         parent::__construct('Gemini request failed (HTTP 429).');
     }
@@ -18,6 +19,7 @@ class GeminiRateLimitException extends RuntimeException
     {
         $retryAfter = self::parseRetryAfter($response->header('Retry-After'));
         $dailyQuota = false;
+        $quotaIds = [];
         $details = $response->json('error.details');
 
         foreach (is_array($details) ? $details : [] as $detail) {
@@ -32,7 +34,13 @@ class GeminiRateLimitException extends RuntimeException
 
             // google.rpc.QuotaFailure names the exhausted quota window.
             foreach ((array) ($detail['violations'] ?? []) as $violation) {
-                if (stripos((string) ($violation['quotaId'] ?? ''), 'PerDay') !== false) {
+                $quotaId = (string) ($violation['quotaId'] ?? '');
+
+                if ($quotaId !== '') {
+                    $quotaIds[] = $quotaId;
+                }
+
+                if (stripos($quotaId, 'PerDay') !== false) {
                     $dailyQuota = true;
                 }
             }
@@ -44,7 +52,7 @@ class GeminiRateLimitException extends RuntimeException
             $dailyQuota = true;
         }
 
-        return new self($retryAfter, $dailyQuota);
+        return new self($retryAfter, $dailyQuota, array_values(array_unique($quotaIds)));
     }
 
     private static function parseRetryAfter(string $value): ?int

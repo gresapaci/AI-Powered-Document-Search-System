@@ -4,20 +4,38 @@ use App\Http\Controllers\AnalyticsController;
 use App\Http\Controllers\DocumentActionsController;
 use App\Http\Controllers\DocumentCollectionController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\EmbeddingRecoveryController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\UserPreferencesController;
 use App\Http\Controllers\WorkspaceLogoController;
 use App\Http\Controllers\WorkspaceStatsController;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 Route::get('/', function () {
     return auth()->check()
         ? redirect('/dashboard')
         : redirect('/login');
 });
+
+// Machine-to-machine call: no session, cookies or CSRF token. Protected by a
+// long secret (EMBEDDING_RESUME_TOKEN); disabled when that is not set.
+Route::post('/internal/embeddings/resume', EmbeddingRecoveryController::class)
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+    ])
+    ->middleware('throttle:20,1');
 
 Route::middleware('guest')->group(function () {
     Route::view('/login', 'app')->name('login');

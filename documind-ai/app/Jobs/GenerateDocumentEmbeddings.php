@@ -12,6 +12,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -21,17 +22,25 @@ use Throwable;
  *
  * Chunks are only searchable once the document is marked "ready", which happens
  * after the last chunk is stored.
+ *
+ * Why a document can be paused (embedding_pause_reason):
+ *  - budget:         the application's own daily item budget is used up
+ *  - provider_daily: Gemini reported that its daily quota is exhausted
+ *  - provider_limit: Gemini kept answering 429 without naming a daily quota
+ * A short rate limit is not a pause; the document keeps "processing" and the
+ * next slice is queued after the wait.
  */
 class GenerateDocumentEmbeddings implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 3;
+    // Interrupted attempts (restarts, timeouts) and errors share these tries.
+    public int $tries = 8;
 
     // Stays below the queue connection's retry_after (330 seconds by default).
     public int $timeout = 200;
 
-    public array $backoff = [15, 60, 120];
+    public array $backoff = [15, 60, 120, 300];
 
     // Not promoted: jobs serialized before this property existed have no value.
     public ?string $runId = null;
@@ -43,6 +52,8 @@ class GenerateDocumentEmbeddings implements ShouldQueue
 
     // Stable across retries for jobs queued by an older release.
     private const LEGACY_RUN = '00000000-0000-0000-0000-000000000000';
+
+    private ?int $organizationId = null;
 
     public function __construct(
         public int $documentId,
@@ -61,7 +72,22 @@ class GenerateDocumentEmbeddings implements ShouldQueue
 
         $lock = Cache::lock('embedding-'.$this->documentId, self::LOCK_SECONDS);
 
-        if (! $lock->get()) {
+        // Waits a moment so that a short hold (recovery sweep) does not drop
+        // a due job; a job that is really running keeps the lock longer.
+        // Wall-clock independent (a frozen test clock cannot make it spin).
+        $acquired = false;
+
+        for ($attempt = 0; $attempt < 25 && ! $acquired; $attempt++) {
+            $acquired = $lock->get();
+
+            if (! $acquired) {
+                usleep(200_000);
+            }
+        }
+
+        if (! $acquired) {
+            $this->log('lock_busy');
+
             return;
         }
 
@@ -94,20 +120,35 @@ class GenerateDocumentEmbeddings implements ShouldQueue
         $document = $this->claim();
 
         if (! $document) {
+            $this->log('stale_job');
+
             return null;
         }
 
-        $chunks = $chunker->chunk($document->extracted_pages ?? []);
+        $this->organizationId = $document->organization_id;
+
+        $gemini = config('gemini.provider') === 'gemini';
+        $model = config('services.ollama.embedding_model');
+        $profile = $this->profileFor($document, $chunker, $gemini);
+
+        if ($profile === null) {
+            return null;
+        }
+
+        $chunks = $chunker->chunk(
+            $document->extracted_pages ?? [],
+            $profile['size'],
+            $profile['overlap'],
+            $profile['min_tail'] ?? 0
+        );
 
         if (empty($chunks)) {
             throw new RuntimeException('No chunks generated.');
         }
 
-        $gemini = config('gemini.provider') === 'gemini';
-        $model = config('services.ollama.embedding_model');
-        $pending = $this->pendingChunks($document, $chunks, $model);
+        $queue = $this->pendingChunks($document, $chunks, $model);
 
-        if ($pending === null) {
+        if ($queue === null) {
             return null;
         }
 
@@ -117,31 +158,82 @@ class GenerateDocumentEmbeddings implements ShouldQueue
                 $budget->limit() > 0 ? $budget->limit() : 100))
             : max(1, min(32, (int) config('services.ollama.embedding_batch_size', 4)));
 
-        $batches = array_chunk($pending, $batchSize);
         $limit = max(1, (int) config('gemini.embedding.batches_per_job'));
+        $retries = (int) $document->embedding_retries;
+        $probing = $document->embedding_pause_reason === 'provider_limit';
+        $batches = 0;
 
-        foreach ($batches as $number => $batch) {
-            if ($number >= $limit || now()->getTimestamp() - $started >= self::TIME_BUDGET) {
+        while ($queue !== []) {
+            if ($batches >= $limit || now()->getTimestamp() - $started >= self::TIME_BUDGET) {
                 return 0;
             }
 
-            $texts = array_column($batch, 'content');
+            // After a 429 only a small probe is sent, so a refused request
+            // costs little quota; full batches return once one succeeds.
+            $size = $probing
+                ? min($batchSize, 2)
+                : max(1, intdiv($batchSize, 2 ** min($retries, 5)));
+            $window = array_slice($queue, 0, $size);
+
+            // Identical text already embedded in this workspace costs no request.
+            $known = $this->reusableVectors($document, $window, $model);
+            $reused = array_values(array_filter(
+                $window,
+                fn (array $chunk) => isset($known[$chunk['content_hash']])
+            ));
+
+            if ($reused !== []) {
+                if (! $this->persist($reused, $known, 0)) {
+                    return null;
+                }
+
+                $budget->note($budget->today(), 'cache_hits', count($reused));
+                $queue = $this->without($queue, $reused);
+                $this->log('reused', ['chunks' => count($reused)]);
+            }
+
+            $misses = array_values(array_filter(
+                $window,
+                fn (array $chunk) => ! isset($known[$chunk['content_hash']])
+            ));
+
+            if ($misses === []) {
+                continue;
+            }
+
+            // One request item per distinct text.
+            $unique = [];
+
+            foreach ($misses as $chunk) {
+                $unique[$chunk['content_hash']] ??= $chunk['content'];
+            }
+
+            $hashes = array_keys($unique);
+            $day = $budget->today();
+
+            if ($gemini) {
+                [$day, $granted] = $budget->reserveUpTo(count($hashes));
+
+                if ($granted === 0) {
+                    return $this->pauseUntilReset($budget, 'budget');
+                }
+
+                // Use what is left of the day's budget instead of waiting.
+                $hashes = array_slice($hashes, 0, $granted);
+            }
+
+            $texts = array_map(fn (string $hash) => $unique[$hash], $hashes);
 
             if ($gemini) {
                 $tokens = array_sum(array_map(
                     fn (string $text) => (int) ceil(mb_strlen($text) / 4),
                     $texts
                 ));
-                $day = $budget->reserve(count($texts));
-
-                if ($day === null) {
-                    return $this->pauseUntilReset($budget);
-                }
-
                 $wait = $limiter->reserve(count($texts), $tokens);
 
                 if ($wait > 0) {
                     $budget->release($day, count($texts));
+                    $this->log('minute_limit_wait', ['wait' => $wait]);
 
                     return $this->postpone('processing', $wait);
                 }
@@ -150,17 +242,54 @@ class GenerateDocumentEmbeddings implements ShouldQueue
             try {
                 $result = $embeddingService->generate($texts);
             } catch (GeminiRateLimitException $exception) {
-                return $this->rateLimited($exception, $budget);
+                $budget->note($day, 'requests');
+                $budget->note($day, 'rejected');
+
+                return $this->rateLimited($exception, $budget, count($texts));
             }
 
-            if (! $this->persist($batch, $result, $model)) {
+            $budget->note($day, 'requests');
+
+            $vectors = [];
+
+            foreach ($hashes as $index => $hash) {
+                $vectors[$hash] = json_encode($result['embeddings'][$index], JSON_THROW_ON_ERROR);
+            }
+
+            $served = array_values(array_filter(
+                $misses,
+                fn (array $chunk) => isset($vectors[$chunk['content_hash']])
+            ));
+
+            if (! $this->persist($served, $vectors, $result['tokens'])) {
                 return null;
             }
+
+            $queue = $this->without($queue, $served);
+            $batches++;
+            $retries = 0;
+            $probing = false;
+            $this->log('batch_stored', [
+                'items' => count($texts),
+                'chunks' => count($served),
+                'remaining' => count($queue),
+                'tokens' => $result['tokens'],
+            ]);
         }
 
         $this->complete(count($chunks), $model);
 
         return null;
+    }
+
+    private function without(array $queue, array $done): array
+    {
+        $indexes = array_flip(array_column($done, 'chunk_index'));
+
+        return array_values(array_filter(
+            $queue,
+            fn (array $chunk) => ! isset($indexes[$chunk['chunk_index']])
+        ));
     }
 
     /** Take ownership of the document, or return null if this job is stale. */
@@ -180,16 +309,19 @@ class GenerateDocumentEmbeddings implements ShouldQueue
             $sameRun = $document->embedding_run === $this->runId;
             $waiting = $document->embedding_resume_at?->isFuture() ?? false;
 
-            if ($sameRun) {
-                if ($document->embedding_status === 'failed' || $waiting) {
-                    return null;
-                }
-            } elseif (
-                ($document->embedding_status === 'processing' && $document->embedding_run !== null)
-                || ($document->embedding_status === 'paused' && $waiting)
-            ) {
+            // A job of another run is stale, whatever the document's status:
+            // the document belongs to the run recorded on it (null means no
+            // run owns it yet, for example a document from an older release).
+            if ($document->embedding_run !== null && ! $sameRun) {
                 return null;
             }
+
+            if ($sameRun && ($document->embedding_status === 'failed' || $waiting)) {
+                return null;
+            }
+
+            // Marks the document as alive for the recovery sweep.
+            $document->touch();
 
             $document->update([
                 'embedding_status' => 'processing',
@@ -212,6 +344,40 @@ class GenerateDocumentEmbeddings implements ShouldQueue
             ->where('embedding_status', 'processing')
             ->lockForUpdate()
             ->first();
+    }
+
+    /**
+     * The chunk size stored for this document, chosen once.
+     *
+     * A document that already started indexing without a stored size keeps the
+     * standard one, so its saved chunks stay valid.
+     */
+    private function profileFor(Document $document, ChunkingService $chunker, bool $gemini): ?array
+    {
+        $stored = $document->chunking;
+
+        if (is_array($stored) && isset($stored['size'], $stored['overlap'])) {
+            return $stored;
+        }
+
+        $adaptive = $gemini
+            && (bool) config('gemini.chunking.adaptive')
+            && (int) $document->embedding_total === 0;
+
+        $profile = $chunker->selectProfile($document->extracted_pages ?? [], $adaptive);
+
+        return DB::transaction(function () use ($profile) {
+            $document = $this->lockOwned();
+
+            if (! $document) {
+                return null;
+            }
+
+            $document->update(['chunking' => $profile]);
+            $this->log('chunking_selected', $profile);
+
+            return $profile;
+        });
     }
 
     /** Chunks that are not yet stored with the same content and model. */
@@ -245,18 +411,41 @@ class GenerateDocumentEmbeddings implements ShouldQueue
         });
     }
 
-    private function persist(array $batch, array $result, string $model): bool
+    /**
+     * Vectors already stored in the same workspace for identical text and model.
+     *
+     * Never crosses workspaces: organization_id is part of the lookup.
+     *
+     * @return array<string, string> vector text by content hash
+     */
+    private function reusableVectors(Document $document, array $window, string $model): array
     {
-        return DB::transaction(function () use ($batch, $result, $model) {
+        return DB::table('document_chunks')
+            ->where('organization_id', $document->organization_id)
+            ->where('embedding_model', $model)
+            ->whereIn('content_hash', array_column($window, 'content_hash'))
+            ->orderBy('id')
+            ->get(['content_hash', 'embedding'])
+            ->unique('content_hash')
+            ->pluck('embedding', 'content_hash')
+            ->map(fn ($vector) => is_string($vector) ? $vector : json_encode($vector))
+            ->all();
+    }
+
+    /** @param array<string, string> $vectors vector text by content hash */
+    private function persist(array $chunks, array $vectors, int $tokens): bool
+    {
+        return DB::transaction(function () use ($chunks, $vectors, $tokens) {
             $document = $this->lockOwned();
 
             if (! $document) {
                 return false;
             }
 
+            $model = config('services.ollama.embedding_model');
             $rows = [];
 
-            foreach ($batch as $index => $chunk) {
+            foreach ($chunks as $chunk) {
                 $rows[] = [
                     'organization_id' => $document->organization_id,
                     'document_id' => $document->id,
@@ -266,7 +455,7 @@ class GenerateDocumentEmbeddings implements ShouldQueue
                     'word_count' => $chunk['word_count'],
                     'content_hash' => $chunk['content_hash'],
                     'embedding_model' => $model,
-                    'embedding' => json_encode($result['embeddings'][$index], JSON_THROW_ON_ERROR),
+                    'embedding' => $vectors[$chunk['content_hash']],
                     'created_at' => now(),
                     'updated_at' => now(),
                 ];
@@ -281,8 +470,9 @@ class GenerateDocumentEmbeddings implements ShouldQueue
 
             $document->update([
                 'embedding_processed' => min($document->embedding_total, $document->embedding_processed + count($rows)),
-                'embedding_tokens' => $document->embedding_tokens + $result['tokens'],
+                'embedding_tokens' => $document->embedding_tokens + $tokens,
                 'embedding_retries' => 0,
+                'embedding_pause_reason' => null,
             ]);
 
             return true;
@@ -309,9 +499,12 @@ class GenerateDocumentEmbeddings implements ShouldQueue
                 'embedding_processed' => $total,
                 'embedding_model' => $model,
                 'embedding_resume_at' => null,
+                'embedding_pause_reason' => null,
                 'embedding_error' => null,
                 'embedded_at' => now(),
             ]);
+
+            $this->log('completed', ['chunks' => $total, 'tokens' => $document->embedding_tokens]);
         });
     }
 
@@ -333,24 +526,58 @@ class GenerateDocumentEmbeddings implements ShouldQueue
         });
     }
 
-    private function pauseUntilReset(EmbeddingDailyBudget $budget): ?int
+    private function pauseUntilReset(EmbeddingDailyBudget $budget, string $reason): ?int
     {
         // Jitter keeps paused documents from all resuming in the same second.
         $delay = $budget->nextReset()->getTimestamp() - now()->getTimestamp() + random_int(60, 900);
 
-        return $this->postpone('paused', $delay, ['embedding_retries' => 0]);
+        return $this->pause($reason, $delay, [
+            'used' => (int) DB::table('embedding_daily_usage')->where('day', $budget->today())->value('items'),
+            'limit' => $budget->limit(),
+        ]);
+    }
+
+    private function pause(string $reason, int $delay, array $context = []): ?int
+    {
+        $result = $this->postpone('paused', $delay, [
+            'embedding_retries' => 0,
+            'embedding_pause_reason' => $reason,
+        ]);
+
+        if ($result !== null) {
+            $this->log('paused', ['reason' => $reason, 'delay' => $delay] + $context, 'warning');
+        }
+
+        return $result;
     }
 
     private function rateLimited(
         GeminiRateLimitException $exception,
-        EmbeddingDailyBudget $budget
+        EmbeddingDailyBudget $budget,
+        int $items
     ): ?int {
-        $retries = (int) Document::whereKey($this->documentId)->value('embedding_retries') + 1;
+        $document = Document::whereKey($this->documentId)->first(['embedding_retries', 'embedding_pause_reason']);
+        $retries = (int) $document?->embedding_retries + 1;
+        $context = [
+            'items' => $items,
+            'retry' => $retries,
+            'retry_after' => $exception->retryAfter,
+            'quota_ids' => $exception->quotaIds,
+        ];
 
-        // Repeated 429s without a stated daily limit are treated the same way:
-        // wait for the quota reset instead of hammering the API.
-        if ($exception->dailyQuota || $retries > (int) config('gemini.embedding.max_retries')) {
-            return $this->pauseUntilReset($budget);
+        // Provider says the day's quota is gone, or asks for a wait of hours.
+        if ($exception->dailyQuota || ($exception->retryAfter ?? 0) >= 21600) {
+            return $this->pauseUntilReset($budget, 'provider_daily');
+        }
+
+        // The probe sent after an hour of unexplained 429s was refused too.
+        if ($document?->embedding_pause_reason === 'provider_limit') {
+            return $this->pauseUntilReset($budget, 'provider_limit');
+        }
+
+        if ($retries > (int) config('gemini.embedding.max_retries')) {
+            // Unexplained 429s: look again in an hour.
+            return $this->pause('provider_limit', 3600 + random_int(0, 300), $context);
         }
 
         $base = max(1, (int) config('gemini.embedding.backoff_base'));
@@ -360,6 +587,8 @@ class GenerateDocumentEmbeddings implements ShouldQueue
         );
         $delay = max($exception->retryAfter ?? 0, $backoff) + random_int(1, $base);
 
+        $this->log('rate_limited', ['delay' => $delay] + $context, 'warning');
+
         return $this->postpone('processing', $delay, ['embedding_retries' => $retries]);
     }
 
@@ -368,7 +597,7 @@ class GenerateDocumentEmbeddings implements ShouldQueue
         $this->runId ??= self::LEGACY_RUN;
 
         // Stored chunks are kept so that Reprocess can resume from them.
-        Document::whereKey($this->documentId)
+        $changed = Document::whereKey($this->documentId)
             ->whereNotIn('embedding_status', ['ready', 'paused'])
             ->where(function ($query) {
                 $query->whereNull('embedding_run')
@@ -380,6 +609,20 @@ class GenerateDocumentEmbeddings implements ShouldQueue
                 'embedding_error' => 'Embedding generation failed.',
             ]);
 
+        if ($changed) {
+            $this->log('failed', ['exception' => $exception::class], 'error');
+        }
+
         report($exception);
+    }
+
+    private function log(string $event, array $context = [], string $level = 'info'): void
+    {
+        // Identifiers and counts only: never text, vectors or credentials.
+        Log::log($level, 'embedding.'.$event, [
+            'document_id' => $this->documentId,
+            'organization_id' => $this->organizationId,
+            'run' => $this->runId,
+        ] + $context);
     }
 }

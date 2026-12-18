@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Jobs\GenerateDocumentEmbeddings;
 use App\Jobs\ProcessDocument;
 use App\Models\Document;
-use App\Models\Organization;
 use App\Models\User;
 use App\Services\EmbeddingDailyBudget;
 use App\Services\EmbeddingRateLimiter;
@@ -22,121 +21,19 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
+use Tests\Concerns\FakesGeminiEmbeddings;
 use Tests\TestCase;
 
 class LargeDocumentEmbeddingTest extends TestCase
 {
+    use FakesGeminiEmbeddings;
     use RefreshDatabase;
-
-    /** Responses to use before falling back to success, in order. */
-    private array $failures = [];
-
-    /** Jobs already run by the fake queue worker. */
-    private int $ran = 0;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->travelTo('2026-12-16 12:00:00');
-
-        config([
-            'gemini.provider' => 'gemini',
-            'gemini.api_key' => 'test-key',
-            'gemini.base_url' => 'https://gemini.test/v1beta',
-            'gemini.embedding_model' => 'gemini-embedding-001',
-            'gemini.embedding.batch_size' => 2,
-            'gemini.embedding.batches_per_job' => 2,
-            'gemini.embedding.items_per_minute' => 1000,
-            'gemini.embedding.tokens_per_minute' => 1000000,
-            'gemini.embedding.max_retries' => 3,
-            'gemini.embedding.backoff_base' => 10,
-            'gemini.embedding.backoff_max' => 600,
-            'services.ollama.embedding_model' => 'gemini-embedding-001',
-            'filesystems.document_disk' => 'local',
-        ]);
-
-        Queue::fake();
-        Http::preventStrayRequests();
-        Http::fake(['gemini.test/*' => fn (Request $request) => $this->respond($request)]);
-    }
-
-    private function respond(Request $request)
-    {
-        $failure = array_shift($this->failures);
-
-        if ($failure !== null) {
-            return $failure();
-        }
-
-        return Http::response([
-            'embeddings' => array_map(
-                fn () => ['values' => array_fill(0, 1024, 2.0)],
-                $request['requests']
-            ),
-            'usageMetadata' => ['promptTokenCount' => 5],
-        ]);
-    }
-
-    private function rateLimit(array $body = [], array $headers = []): \Closure
-    {
-        return fn () => Http::response($body, 429, $headers);
-    }
-
-    private function document(int $pages = 9, array $attributes = []): Document
-    {
-        $organization = Organization::create(['name' => 'Workspace']);
-
-        return $organization->documents()->create($attributes + [
-            'title' => 'Manual',
-            'original_name' => 'manual.pdf',
-            'file_path' => 'manual.pdf',
-            'mime_type' => 'application/pdf',
-            'file_size' => 100,
-            'status' => 'ready',
-            'embedding_status' => 'pending',
-            'extracted_pages' => array_map(fn (int $page) => [
-                'page_number' => $page,
-                'content' => "holiday policy page number{$page}",
-            ], range(1, $pages)),
-        ]);
-    }
-
-    private function runJob(GenerateDocumentEmbeddings $job): void
-    {
-        app()->call([$job, 'handle']);
-    }
-
-    /** Run queued continuations like a worker would, honouring their delay. */
-    private function work(): void
-    {
-        while ($this->ran < Queue::pushed(GenerateDocumentEmbeddings::class)->count()) {
-            $job = Queue::pushed(GenerateDocumentEmbeddings::class)[$this->ran++];
-            $this->travel((int) ($job->delay ?? 0))->seconds();
-            $this->runJob($job);
-        }
-    }
-
-    private function startIndexing(Document $document): void
-    {
-        $this->runJob(new GenerateDocumentEmbeddings($document->id));
-    }
-
-    private function lastJob(): GenerateDocumentEmbeddings
-    {
-        return Queue::pushed(GenerateDocumentEmbeddings::class)->last();
-    }
-
-    private function assertStoredExactlyOnce(Document $document, int $count): void
-    {
-        $indexes = DB::table('document_chunks')
-            ->where('document_id', $document->id)
-            ->orderBy('chunk_index')
-            ->pluck('chunk_index')
-            ->map(fn ($index) => (int) $index)
-            ->all();
-
-        $this->assertSame(range(0, $count - 1), $indexes);
+        $this->fakeGemini();
     }
 
     public function test_batches_use_the_batch_endpoint_and_normalize_vectors(): void
@@ -411,11 +308,6 @@ class LargeDocumentEmbeddingTest extends TestCase
         $this->assertSame(61, $limiter->reserve(1, 2000));
     }
 
-    private function usedToday(string $day = '2026-12-16'): int
-    {
-        return (int) DB::table('embedding_daily_usage')->whereDate('day', $day)->value('items');
-    }
-
     public function test_the_daily_budget_defaults_to_800(): void
     {
         $this->assertSame(800, (require base_path('config/gemini.php'))['embedding']['items_per_day']);
@@ -426,25 +318,25 @@ class LargeDocumentEmbeddingTest extends TestCase
         config(['gemini.embedding.items_per_day' => 5]);
         $document = $this->document(9);
 
-        // The first job stops at its batch limit; the next one finds that
-        // another batch of 2 no longer fits the 5 item budget.
+        // The first job stops at its batch limit; the next one sends the one
+        // item still left in the 5 item budget and then pauses.
         $this->startIndexing($document);
         $this->runJob($this->lastJob());
         $this->ran = Queue::pushed(GenerateDocumentEmbeddings::class)->count() - 1;
 
         $document->refresh();
         $this->assertSame('paused', $document->embedding_status);
-        $this->assertSame(4, $document->embedding_processed);
-        $this->assertSame(4, $this->usedToday());
+        $this->assertSame(5, $document->embedding_processed);
+        $this->assertSame(5, $this->usedToday());
         // 2026-12-17 00:00 in Los Angeles, plus up to 15 minutes of jitter.
         $this->assertTrue($document->embedding_resume_at->between('2026-12-17 08:01:00', '2026-12-17 08:15:00'));
-        Http::assertSentCount(2);
+        Http::assertSentCount(3);
 
-        // The remaining 5 chunks (2 + 2 + 1) fit exactly into the next day.
+        // The remaining 4 chunks fit into the next day.
         $this->work();
 
         $this->assertSame('ready', $document->fresh()->embedding_status);
-        $this->assertSame(5, $this->usedToday('2026-12-17'));
+        $this->assertSame(4, $this->usedToday('2026-12-17'));
         $this->assertSame(0, $this->usedToday('2026-12-18'));
         $this->assertStoredExactlyOnce($document, 9);
         Http::assertSentCount(5);
@@ -482,13 +374,15 @@ class LargeDocumentEmbeddingTest extends TestCase
             $this->runJob($job);
             $this->fail('The connection error should reach the queue.');
         } catch (ConnectionException) {
-            $this->assertSame(4, $this->usedToday());
+            // 2 items rejected with 429, then a probe of 1 after the 429.
+            $this->assertSame(3, $this->usedToday());
         }
 
         $this->runJob($job);
 
         $this->assertSame('ready', $document->fresh()->embedding_status);
-        $this->assertSame(6, $this->usedToday());
+        // The probe again (1), then the last chunk (1).
+        $this->assertSame(5, $this->usedToday());
     }
 
     public function test_waiting_for_the_minute_limit_and_searching_do_not_use_the_daily_budget(): void
@@ -512,11 +406,11 @@ class LargeDocumentEmbeddingTest extends TestCase
 
         foreach (['2026-12-17 08:00:00', '2027-07-02 07:00:00'] as $midnight) {
             $this->travelTo(Carbon::parse($midnight)->subSecond());
-            $this->assertNotNull($budget->reserve(10));
-            $this->assertNull($budget->reserve(1));
+            $this->assertSame(10, $budget->reserveUpTo(10)[1]);
+            $this->assertSame(0, $budget->reserveUpTo(1)[1]);
 
             $this->travelTo($midnight);
-            $this->assertNotNull($budget->reserve(10));
+            $this->assertSame(10, $budget->reserveUpTo(10)[1]);
         }
     }
 

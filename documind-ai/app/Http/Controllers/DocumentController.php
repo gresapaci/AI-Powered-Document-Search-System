@@ -25,6 +25,7 @@ class DocumentController extends Controller
                     'embedding_total',
                     'embedding_processed',
                     'embedding_resume_at',
+                    'embedding_pause_reason',
                     'embedding_tokens',
                     'chunk_count',
                     'embedding_model',

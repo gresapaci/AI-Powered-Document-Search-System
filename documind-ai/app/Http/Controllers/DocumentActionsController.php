@@ -139,13 +139,15 @@ class DocumentActionsController extends Controller
                     'embedding_run' => null,
                     'embedding_resume_at' => null,
                     'embedding_retries' => 0,
+                    'embedding_pause_reason' => null,
                     'embedding_error' => null,
                 ]);
 
                 return $document;
             }
 
-            $document->chunks()->delete();
+            // Chunks are kept (hidden while the document is not ready) so that
+            // unchanged text can reuse its vectors instead of calling Gemini.
             $document->update([
                 'status' => 'pending',
                 'embedding_status' => 'pending',
@@ -159,6 +161,8 @@ class DocumentActionsController extends Controller
                 'embedding_run' => null,
                 'embedding_resume_at' => null,
                 'embedding_retries' => 0,
+                'embedding_pause_reason' => null,
+                'chunking' => null,
                 'embedding_tokens' => 0,
                 'embedding_model' => null,
                 'embedding_error' => null,

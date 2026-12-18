@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
  * Daily cap on document embedding items, leaving quota for search queries.
  *
  * Items are reserved before a request is sent and are not returned if it fails,
- * so retries and interrupted jobs count again.
+ * so retries and interrupted jobs count again. The same row also keeps simple
+ * counters (requests, rejected requests, reused vectors) for diagnosis.
  */
 class EmbeddingDailyBudget
 {
@@ -19,23 +20,28 @@ class EmbeddingDailyBudget
     private const TIMEZONE = 'America/Los_Angeles';
 
     /**
-     * @return string|null the day charged, or null when the budget is used up.
+     * Reserve up to $items; fewer are granted when less budget is left.
+     *
+     * @return array{0: string, 1: int} the day charged and the items granted
      */
-    public function reserve(int $items): ?string
+    public function reserveUpTo(int $items): array
     {
-        $day = now(self::TIMEZONE)->toDateString();
+        $day = $this->today();
         $limit = $this->limit();
 
-        DB::table(self::TABLE)->insertOrIgnore(['day' => $day, 'items' => 0]);
+        return DB::transaction(function () use ($day, $items, $limit) {
+            DB::table(self::TABLE)->insertOrIgnore(['day' => $day, 'items' => 0]);
 
-        $query = DB::table(self::TABLE)->where('day', $day);
+            // The row lock serializes parallel workers.
+            $used = (int) DB::table(self::TABLE)->where('day', $day)->lockForUpdate()->value('items');
+            $granted = $limit > 0 ? max(0, min($items, $limit - $used)) : $items;
 
-        // Checking and adding in one statement keeps parallel workers in bounds.
-        if ($limit > 0) {
-            $query->where('items', '<=', $limit - $items);
-        }
+            if ($granted > 0) {
+                DB::table(self::TABLE)->where('day', $day)->increment('items', $granted);
+            }
 
-        return $query->increment('items', $items) === 1 ? $day : null;
+            return [$day, $granted];
+        });
     }
 
     /** Return a reservation for a request that was never sent. */
@@ -45,6 +51,20 @@ class EmbeddingDailyBudget
             ->where('day', $day)
             ->where('items', '>=', $items)
             ->decrement('items', $items);
+    }
+
+    /** Count a request, a rejected request or reused vectors for today. */
+    public function note(string $day, string $counter, int $amount = 1): void
+    {
+        if ($amount > 0 && in_array($counter, ['requests', 'rejected', 'cache_hits'], true)) {
+            DB::table(self::TABLE)->insertOrIgnore(['day' => $day, 'items' => 0]);
+            DB::table(self::TABLE)->where('day', $day)->increment($counter, $amount);
+        }
+    }
+
+    public function today(): string
+    {
+        return now(self::TIMEZONE)->toDateString();
     }
 
     /** Items per day; zero or less means no cap. */

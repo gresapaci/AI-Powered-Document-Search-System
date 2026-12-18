@@ -38,7 +38,8 @@ class ProcessDocument implements ShouldQueue
 
             if ($document->embedding_status !== 'ready') {
                 GenerateDocumentEmbeddings::dispatch(
-                    $document->id
+                    $document->id,
+                    $document->embedding_run
                 );
             }
 
@@ -80,7 +81,8 @@ class ProcessDocument implements ShouldQueue
 
         // Embeddings need the extracted text, so queue them only now.
         GenerateDocumentEmbeddings::dispatch(
-            $document->id
+            $document->id,
+            $document->embedding_run
         );
     }
 

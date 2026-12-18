@@ -225,7 +225,7 @@ class AdvancedPlatformController extends Controller
         $q = $organization->documents()->select([
             'id', 'organization_id', 'title', 'original_name', 'author', 'document_date',
             'file_size', 'page_count', 'word_count', 'chunk_count', 'status', 'embedding_status',
-            'embedding_total', 'embedding_processed', 'embedding_resume_at',
+            'embedding_total', 'embedding_processed', 'embedding_resume_at', 'embedding_pause_reason',
             'embedding_model', 'embedding_tokens', 'processed_at', 'embedded_at', 'mime_type',
             'collection_id', 'tags', 'created_at', 'updated_at',
         ]);
