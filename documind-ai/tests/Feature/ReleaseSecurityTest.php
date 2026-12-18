@@ -224,7 +224,7 @@ class ReleaseSecurityTest extends TestCase
 
     public function test_the_production_template_keeps_debug_off_and_secrets_empty(): void
     {
-        $template = file_get_contents(base_path('../.env.production.example'));
+        $template = str_replace("\r\n", "\n", file_get_contents(base_path('../.env.production.example')));
 
         $this->assertMatchesRegularExpression('/^APP_DEBUG=false$/m', $template);
         $this->assertMatchesRegularExpression('/^APP_ENV=production$/m', $template);

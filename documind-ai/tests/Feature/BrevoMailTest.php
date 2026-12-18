@@ -217,12 +217,12 @@ class BrevoMailTest extends TestCase
         $this->assertSame('brevo', config('mail.mailers.brevo.transport'));
         $this->assertInstanceOf(BrevoTransport::class, Mail::mailer('brevo')->getSymfonyTransport());
 
-        $example = file_get_contents(base_path('.env.example'));
+        $example = str_replace("\r\n", "\n", file_get_contents(base_path('.env.example')));
         $this->assertStringContainsString('# MAIL_HOST=smtp.gmail.com', $example);
         $this->assertStringContainsString('# BREVO_API_KEY=', $example);
         $this->assertDoesNotMatchRegularExpression('/xkeysib-[A-Za-z0-9-]{20,}/', $example);
 
-        $production = file_get_contents(base_path('../.env.production.example'));
+        $production = str_replace("\r\n", "\n", file_get_contents(base_path('../.env.production.example')));
         $this->assertMatchesRegularExpression('/^MAIL_MAILER=brevo$/m', $production);
         $this->assertMatchesRegularExpression('/^BREVO_API_KEY=$/m', $production);
     }
