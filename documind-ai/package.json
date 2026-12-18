@@ -4,6 +4,7 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
+        "verify:assets": "node scripts/verify-vite-manifest.mjs",
         "dev": "vite",
         "test:e2e": "playwright test",
         "test:e2e:ui": "playwright test --ui",

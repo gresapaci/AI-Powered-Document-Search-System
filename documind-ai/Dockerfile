@@ -8,7 +8,8 @@ RUN npm ci
 
 COPY . .
 
-RUN npm run build
+RUN npm run build \
+    && node scripts/verify-vite-manifest.mjs
 
 
 FROM php:8.4-apache AS production

@@ -30,7 +30,8 @@
     </script>
     <style>html[data-theme="dark"]{background:#09090b}html[data-theme="light"]{background:#fafafe}</style>
 
-    @vite(['resources/css/landing.css', 'resources/js/landing.js'])
+    {{-- landing.css is imported by landing.js, so Vite attaches it to this entry. --}}
+    @vite(['resources/js/landing.js'])
 </head>
 
 <body class="lp">
