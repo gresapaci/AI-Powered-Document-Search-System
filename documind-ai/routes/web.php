@@ -5,7 +5,9 @@ use App\Http\Controllers\DocumentActionsController;
 use App\Http\Controllers\DocumentCollectionController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\EmbeddingRecoveryController;
+use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\OrganizationController;
+use App\Http\Controllers\PlatformFeedbackController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\UserPreferencesController;
@@ -19,11 +21,17 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
+// Public landing page for visitors; signed-in users go straight to the app.
 Route::get('/', function () {
     return auth()->check()
         ? redirect('/dashboard')
-        : redirect('/login');
+        : view('landing');
 });
+
+// Public feedback submission (guests and signed-in users). CSRF-protected,
+// rate limited and honeypot/duplicate filtered in the controller.
+Route::post('/feedback', [FeedbackController::class, 'store'])
+    ->middleware('throttle:feedback');
 
 // Machine-to-machine call: no session, cookies or CSRF token. Protected by a
 // long secret (EMBEDDING_RESUME_TOKEN); disabled when that is not set.
@@ -76,6 +84,11 @@ Route::middleware('auth')->group(function () {
 
     Route::view('/dashboard', 'app')->name('dashboard');
 
+    // Platform administrator feedback inbox (policy-gated, not workspace roles).
+    Route::get('/platform/feedback', [PlatformFeedbackController::class, 'index']);
+    Route::patch('/platform/feedback/{feedback}', [PlatformFeedbackController::class, 'update'])
+        ->middleware('throttle:60,1');
+
     Route::get('/auth/user', function (Request $request) {
 
         $user = $request->user();
@@ -85,6 +98,7 @@ Route::middleware('auth')->group(function () {
             'name' => $user->name,
             'email' => $user->email,
             'profile_photo_url' => $user->profilePhotoUrl(),
+            'is_platform_admin' => $user->isPlatformAdmin(),
         ]);
     });
 

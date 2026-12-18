@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Support\BrandAssets;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -29,6 +30,9 @@ class WorkspaceInvitationMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(view: 'emails.workspace-invitation');
+        return new Content(
+            view: 'emails.workspace-invitation',
+            with: ['logoUrl' => BrandAssets::emailLogoUrl()]
+        );
     }
 }

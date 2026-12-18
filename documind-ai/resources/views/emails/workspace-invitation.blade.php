@@ -19,11 +19,10 @@
         <!-- Brand -->
         <tr>
             <td align="center" style="padding-bottom:24px;">
-                <span style="display:inline-block; background:#6366f1; color:#ffffff; padding:10px 15px; border-radius:10px; font-size:22px; font-weight:bold;">
-                    D
-                </span>
+                <img src="{{ $logoUrl }}" width="44" height="44" alt="DocuMind AI"
+                     style="display:inline-block; vertical-align:middle; border:0; outline:none; width:44px; height:44px;">
 
-                <span style="font-size:22px; font-weight:bold; margin-left:8px;">
+                <span style="font-size:22px; font-weight:bold; margin-left:10px; vertical-align:middle;">
                     DocuMind AI
                 </span>
             </td>

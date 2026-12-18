@@ -8,7 +8,9 @@
 
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>DocuMind AI</title>
+    <title>DocuMind AI — Intelligent Document Search</title>
+
+    @include('partials.head-icons')
 
     <script>
         (function () {

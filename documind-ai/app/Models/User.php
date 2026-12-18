@@ -23,6 +23,18 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    /**
+     * Platform administrators are an allowlist of immutable account IDs set
+     * by the server operator (PLATFORM_ADMIN_USER_IDS). Neither workspace
+     * roles nor the email address, name or any request input can grant it.
+     */
+    public function isPlatformAdmin(): bool
+    {
+        return $this->exists
+            && $this->getKey() !== null
+            && in_array((int) $this->getKey(), config('feedback.admin_user_ids', []), true);
+    }
+
     public function profilePhotoUrl(): ?string
     {
         if (! $this->profile_photo_path) {
