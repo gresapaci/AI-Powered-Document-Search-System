@@ -331,7 +331,7 @@ onBeforeUnmount(() => { disposed = true; controller?.abort(); clearInterval(inte
                         <div class="dm-adv-user-message">{{ turn.question }}</div>
                         <div class="dm-ai-message-identity">
 
-                            <span class="dm-ai-answer-logo">D</span>
+                            <img class="dm-ai-answer-logo dm-ai-answer-logo-img" :src="'/images/documind-logo-256.png'" alt="" width="36" height="36" />
 
                             <div>
                                 <strong>DocuMind AI</strong>

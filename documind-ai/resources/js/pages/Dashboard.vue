@@ -23,6 +23,7 @@ import NotificationBell from '../components/advanced/NotificationBell.vue';
 import WorkspaceCard from '../components/workspace/WorkspaceCard.vue';
 import WorkspaceModal from '../components/workspace/WorkspaceModal.vue';
 import ToastNotification from '../components/common/ToastNotification.vue';
+import FeedbackModal from '../components/feedback/FeedbackModal.vue';
 
 import api from '../services/api';
 import { organizationService } from '../services/organizationService';
@@ -61,6 +62,10 @@ const Members = defineAsyncComponent(
     () => import('./Members.vue')
 );
 
+const FeedbackAdmin = defineAsyncComponent(
+    () => import('./FeedbackAdmin.vue')
+);
+
 const { loadThemePreference } = useTheme();
 
 const activePage = ref('overview');
@@ -69,6 +74,7 @@ const autoOpenUpload = ref(false);
 const settingsTab = ref('profile');
 const toolsTab = ref('preferences');
 const workspaceSettingsBusy = ref(false);
+const feedbackOpen = ref(false);
 
 const user = ref(null);
 const organizations = ref([]);
@@ -102,7 +108,34 @@ const navigation = [
     { id: 'tools', label: 'Workspace Tools' },
 ];
 
+// Only the configured platform administrator ever sees this entry; the
+// server enforces the same rule on every request.
+const navigationItems = computed(() =>
+    user.value?.is_platform_admin
+        ? [...navigation, { id: 'feedback', label: 'Feedback' }]
+        : navigation
+);
+
+// Browser tab titles per page.
+const documentTitles = {
+    overview: 'Dashboard',
+    documents: 'Documents',
+    'ai-search': 'AI Search',
+    'ai-conversations': 'AI Conversations',
+    history: 'Search History',
+    analytics: 'Analytics',
+    members: 'Members',
+    tools: 'Workspace Tools',
+    settings: 'Settings',
+    feedback: 'Feedback',
+};
+
+watch(activePage, (page) => {
+    document.title = `${documentTitles[page] || 'Dashboard'} | DocuMind AI`;
+}, { immediate: true });
+
 const pageTitles = {
+    feedback: 'Feedback',
     overview: 'Workspace Overview',
     documents: 'Documents',
     'ai-search': 'AI Search',
@@ -141,7 +174,8 @@ const validPages = [
     'analytics',
     'members',
     'tools',
-    'settings'
+    'settings',
+    'feedback'
 ];
 
 const validSettingsTabs = [
@@ -208,9 +242,13 @@ function restoreNavigationFromUrl() {
         page = 'overview';
     }
 
+    if (page === 'feedback' && !user.value?.is_platform_admin) {
+        page = 'overview';
+    }
+
     if (
         !currentOrganization.value &&
-        !['overview', 'settings', 'tools'].includes(page)
+        !['overview', 'settings', 'tools', 'feedback'].includes(page)
     ) {
         page = 'overview';
     }
@@ -278,9 +316,13 @@ function navigate(page) {
     }
 
     if (
-        !['overview', 'settings', 'tools'].includes(page)
+        !['overview', 'settings', 'tools', 'feedback'].includes(page)
         && !currentOrganization.value
     ) {
+        return;
+    }
+
+    if (page === 'feedback' && !user.value?.is_platform_admin) {
         return;
     }
 
@@ -384,7 +426,7 @@ async function loadOrganizations() {
             : organizations.value[0]?.id ?? null;
     }
 
-    if (!selectedId.value && !['settings', 'tools'].includes(activePage.value)) {
+    if (!selectedId.value && !['settings', 'tools', 'feedback'].includes(activePage.value)) {
         activePage.value = 'overview';
     }
 }
@@ -402,7 +444,7 @@ watch(selectedId, (id) => {
     } else {
         localStorage.removeItem(key);
 
-        if (!['settings', 'tools'].includes(activePage.value)) {
+        if (!['settings', 'tools', 'feedback'].includes(activePage.value)) {
             activePage.value = 'overview';
         }
     }
@@ -681,7 +723,7 @@ async function logout() {
         >
 
             <div class="workspace-brand">
-                <div class="brand-icon">D</div>
+                <img class="dm-logo" :src="'/images/documind-logo-256.png'" alt="" width="38" height="38" />
 
                 <div class="dm-brand-identity">
                     <strong>DocuMind AI</strong>
@@ -720,7 +762,7 @@ async function logout() {
                 aria-label="Workspace navigation"
             >
                 <button
-                    v-for="item in navigation"
+                    v-for="item in navigationItems"
                     :key="item.id"
                     type="button"
                     :class="{ active: activePage === item.id }"
@@ -729,7 +771,7 @@ async function logout() {
                         initialLoading ||
                         workspaceSettingsBusy ||
                         (
-                            !['overview', 'tools'].includes(item.id) &&
+                            !['overview', 'tools', 'feedback'].includes(item.id) &&
                             !currentOrganization
                         )
                     "
@@ -785,6 +827,15 @@ async function logout() {
                         <small>{{ user.email }}</small>
                     </div>
                 </div>
+
+                <button
+                    type="button"
+                    class="dm-sidebar-feedback"
+                    @click="feedbackOpen = true"
+                >
+                    <NavigationIcon name="feedback" />
+                    <span>Give Feedback</span>
+                </button>
 
                 <button
                     type="button"
@@ -1078,6 +1129,10 @@ async function logout() {
     :current-user-id="Number(user.id)"
 />
 
+            <FeedbackAdmin
+                v-else-if="activePage === 'feedback' && user?.is_platform_admin"
+            />
+
            <Settings
     v-else-if="activePage === 'settings' && user"
     :key="'settings-' + user.id + '-' + settingsTab"
@@ -1092,6 +1147,13 @@ async function logout() {
 />
 
         </main>
+
+        <FeedbackModal
+            :open="feedbackOpen"
+            :default-name="user?.name || ''"
+            :default-email="user?.email || ''"
+            @close="feedbackOpen = false"
+        />
 
         <WorkspaceModal
             v-if="showModal"

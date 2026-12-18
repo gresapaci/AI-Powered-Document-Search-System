@@ -795,9 +795,13 @@ const copyAnswer = async () => {
 
                     <div class="dm-ai-answer-identity">
 
-                        <span class="dm-ai-answer-logo">
-                            D
-                        </span>
+                        <img
+                            class="dm-ai-answer-logo dm-ai-answer-logo-img"
+                            :src="'/images/documind-logo-256.png'"
+                            alt=""
+                            width="36"
+                            height="36"
+                        />
 
                         <div>
                             <h2>AI-generated answer</h2>

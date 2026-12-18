@@ -30,4 +30,9 @@ import '../css/aiPolish.css';
 import '../css/finalPolish.css';
 import '../css/responsive.css';
 
+// Official logo + feedback (additive, loaded last)
+import '../css/branding.css';
+import '../css/feedback.css';
+import '../css/feedbackAdmin.css';
+
 createApp(App).mount('#app');

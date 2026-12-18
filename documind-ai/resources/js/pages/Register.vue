@@ -37,7 +37,7 @@ const register = async () => {
     <div class="auth-container">
 
         <div class="auth-brand">
-            <div class="brand-icon">D</div>
+            <img class="dm-logo" :src="'/images/documind-logo-256.png'" alt="" width="42" height="42" />
             <h2>DocuMind AI</h2>
         </div>
 

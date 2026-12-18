@@ -1,0 +1,21 @@
+/* Official DocuMind AI logo. Additive: replaces the old letter tiles. */
+
+.dm-logo {
+    display: block;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+}
+
+.workspace-sidebar .dm-logo {
+    width: 38px;
+    height: 38px;
+}
+
+img.dm-ai-answer-logo-img {
+    background: none;
+    padding: 0;
+    object-fit: contain;
+    border-radius: 0;
+}

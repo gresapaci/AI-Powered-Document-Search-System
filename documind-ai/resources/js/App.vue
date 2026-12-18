@@ -14,6 +14,16 @@ const Dashboard = defineAsyncComponent(
 );
 
 const path = window.location.pathname;
+
+// Browser titles for the public auth screens (the dashboard sets its own).
+const authTitles = {
+    '/login': 'Sign In | DocuMind AI',
+    '/register': 'Create Account | DocuMind AI',
+};
+
+if (authTitles[path]) {
+    document.title = authTitles[path];
+}
 </script>
 
 <template>
