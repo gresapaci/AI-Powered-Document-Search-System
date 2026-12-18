@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Mockery\MockInterface;
@@ -243,6 +244,7 @@ class AdvancedAiPlatformTest extends TestCase
 
     public function test_admin_can_invite_and_read_audit_but_member_cannot(): void
     {
+        Mail::fake();
         $admin = User::factory()->create();
         $member = User::factory()->create();
         $this->org->users()->attach([

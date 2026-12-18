@@ -2,6 +2,11 @@
 
 namespace App\Providers;
 
+use App\Mail\BrevoTransport;
+use App\Models\Document;
+use App\Observers\AdvancedDocumentObserver;
+use App\Support\ChatModelChoice;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -11,8 +16,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->scoped(\App\Support\ChatModelChoice::class,
-            fn () => new \App\Support\ChatModelChoice());
+        $this->app->scoped(ChatModelChoice::class,
+            fn () => new ChatModelChoice);
     }
 
     /**
@@ -20,6 +25,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        \App\Models\Document::observe(\App\Observers\AdvancedDocumentObserver::class);
+        Document::observe(AdvancedDocumentObserver::class);
+
+        // Brevo over HTTPS: SMTP ports are blocked on Render Free.
+        Mail::extend('brevo', fn (array $config) => new BrevoTransport(
+            $config['key'] ?? null,
+            $config['endpoint'] ?? 'https://api.brevo.com/v3/smtp/email',
+            (int) ($config['timeout'] ?? 10)
+        ));
     }
 }

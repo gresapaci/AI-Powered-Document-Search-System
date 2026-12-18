@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\WorkspaceInvitationMail;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\AdvancedPreferences;
@@ -77,22 +78,13 @@ class AdvancedPlatformController extends Controller
         });
         try {
             $link = url('/dashboard').'#invite='.$token;
-            Mail::send(
-                'emails.workspace-invitation',
-                [
-                    'inviterName' => $r->user()->name,
-                    'workspaceName' => $organization->name,
-                    'role' => $v['role'],
-                    'invitationUrl' => $link,
-                    'token' => $token,
-                ],
-                function ($message) use ($email, $organization) {
-                    $message->to($email)
-                        ->subject(
-                            'You are invited to join '.$organization->name.' | DocuMind AI'
-                        );
-                }
-            );
+            Mail::to($email)->send(new WorkspaceInvitationMail(
+                $r->user()->name,
+                $organization->name,
+                $v['role'],
+                $link,
+                $token
+            ));
         } catch (Throwable $e) {
             DB::table('workspace_invitations')->where('id', $id)
                 ->update(['revoked_at' => now(), 'updated_at' => now()]);

@@ -49,6 +49,15 @@ return [
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
+        // Brevo HTTPS API (production on hosts that block SMTP). Set
+        // MAIL_MAILER=brevo and BREVO_API_KEY; see docs/EMAIL.md.
+        'brevo' => [
+            'transport' => 'brevo',
+            'key' => env('BREVO_API_KEY'),
+            'endpoint' => env('BREVO_API_ENDPOINT', 'https://api.brevo.com/v3/smtp/email'),
+            'timeout' => (int) env('BREVO_TIMEOUT', 10),
+        ],
+
         'ses' => [
             'transport' => 'ses',
         ],
